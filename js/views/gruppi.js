@@ -8,7 +8,8 @@ FA.views.gruppi = function (root) {
   const D = FA.data;
   const RELOAD_MS = 5 * 60 * 1000; // ogni 5 minuti ricarica js/data-aule.js
   let tab = 'join';
-  const filters = { subject: 'all', size: 'all', room: 'all', date: '', time: '' };
+  const filters = { subject: 'all', size: 'all', building: 'all', room: 'all', date: '', time: '' };
+  const bKey = (r) => r.buildingCode || r.building; // codice edificio (dati reali) o nome (simulazione)
   const draft = { building: '', duration: 120, onlyFree: true };
 
   /* ---------- Testi di stato ---------- */
@@ -61,10 +62,15 @@ FA.views.gruppi = function (root) {
   }
 
   /* ---------- Unisciti ---------- */
+  /** Opzioni del filtro Aula: dipendono dall'edificio scelto. */
+  function joinRoomOptions() {
+    const inBuilding = filters.building === 'all' ? [] : M.rooms().filter((r) => bKey(r) === filters.building);
+    return `<option value="all">${filters.building === 'all' ? 'Tutte' : 'Tutte le aule dell\'edificio'}</option>
+      <option value="free" ${filters.room === 'free' ? 'selected' : ''}>Solo con aula libera</option>
+      ${inBuilding.map((r) => `<option value="${esc(r.id)}" ${filters.room === r.id ? 'selected' : ''}>${esc(r.name)} (${r.seats} posti)</option>`).join('')}`;
+  }
+
   function renderJoin() {
-    const roomOptions = M.isLive()
-      ? M.buildings().map((b) => `<option value="b:${esc(b.code)}" ${filters.room === 'b:' + b.code ? 'selected' : ''}>${esc(b.name)}</option>`).join('')
-      : M.rooms().map((r) => `<option value="${r.id}" ${filters.room === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
     panel.innerHTML = `
       <div class="filters">
         <div class="field"><label for="g-subject">Corso</label><select class="select" id="g-subject">
@@ -75,9 +81,11 @@ FA.views.gruppi = function (root) {
           <option value="medium" ${filters.size === 'medium' ? 'selected' : ''}>Medio (6–10)</option>
           <option value="large" ${filters.size === 'large' ? 'selected' : ''}>Grande (oltre 10)</option>
           <option value="open" ${filters.size === 'open' ? 'selected' : ''}>Con posti liberi</option></select></div>
-        <div class="field"><label for="g-room">Aula</label><select class="select" id="g-room">
-          <option value="all">Tutte</option><option value="free" ${filters.room === 'free' ? 'selected' : ''}>Solo con aula libera</option>
-          ${roomOptions}</select></div>
+        <div class="field"><label for="g-building">Edificio</label><select class="select" id="g-building">
+          <option value="all">Tutti</option>
+          ${M.buildings().map((b) => `<option value="${esc(b.code)}" ${filters.building === b.code ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+        <div class="field"><label for="g-room">Aula</label><select class="select" id="g-room" aria-describedby="g-room-hint">${joinRoomOptions()}</select>
+          <p class="hint" id="g-room-hint">${filters.building === 'all' ? 'Scegli prima l\'edificio per vedere le sue aule.' : ''}</p></div>
         <div class="field"><label for="g-date">Data</label><input class="input" type="date" id="g-date" value="${filters.date}" min="${D.dayOffset(0)}"></div>
         <div class="field"><label for="g-time">Dalle ore</label><input class="input" type="time" id="g-time" value="${filters.time}"></div>
       </div>
@@ -89,8 +97,16 @@ FA.views.gruppi = function (root) {
 
     const bindF = (id, key) => panel.querySelector(id).addEventListener('change', (e) => { filters[key] = e.target.value; renderGroupList(); });
     bindF('#g-subject', 'subject'); bindF('#g-size', 'size'); bindF('#g-room', 'room'); bindF('#g-date', 'date'); bindF('#g-time', 'time');
+    // Cambiando edificio si aggiorna solo l'elenco delle aule (il focus resta sull'edificio)
+    panel.querySelector('#g-building').addEventListener('change', (e) => {
+      filters.building = e.target.value;
+      if (filters.room !== 'free') filters.room = 'all';
+      panel.querySelector('#g-room').innerHTML = joinRoomOptions();
+      panel.querySelector('#g-room-hint').textContent = filters.building === 'all' ? 'Scegli prima l\'edificio per vedere le sue aule.' : '';
+      renderGroupList();
+    });
     panel.querySelector('#g-clear').addEventListener('click', () => {
-      Object.assign(filters, { subject: 'all', size: 'all', room: 'all', date: '', time: '' });
+      Object.assign(filters, { subject: 'all', size: 'all', building: 'all', room: 'all', date: '', time: '' });
       renderJoin();
     });
     panel.querySelector('#g-list').addEventListener('click', onGroupAction);
@@ -109,8 +125,8 @@ FA.views.gruppi = function (root) {
     if (f.size === 'medium') groups = groups.filter((g) => g.max >= 6 && g.max <= 10);
     if (f.size === 'large') groups = groups.filter((g) => g.max > 10);
     if (f.size === 'open') groups = groups.filter((g) => g.members < g.max);
+    if (f.building !== 'all') groups = groups.filter((g) => bKey(M.room(g.roomId)) === f.building);
     if (f.room === 'free') groups = groups.filter((g) => groupStatus(g).state === 'free');
-    else if (f.room.startsWith('b:')) groups = groups.filter((g) => M.room(g.roomId).buildingCode === f.room.slice(2));
     else if (f.room !== 'all') groups = groups.filter((g) => g.roomId === f.room);
     if (f.date) groups = groups.filter((g) => g.date === f.date);
     if (f.time) groups = groups.filter((g) => g.time >= f.time);
@@ -193,11 +209,12 @@ FA.views.gruppi = function (root) {
           <div class="field"><label for="c-time">Ora</label><input class="input" type="time" id="c-time" value="${String(nextHour).padStart(2, '0')}:00"></div>
           <div class="field"><label for="c-duration">Durata</label><select class="select" id="c-duration">
             ${[60, 90, 120, 180].map((m) => `<option value="${m}" ${draft.duration === m ? 'selected' : ''}>${{ 60: '1 ora', 90: '1 ora e mezza', 120: '2 ore', 180: '3 ore' }[m]}</option>`).join('')}</select></div>
-          <div class="field"><label for="c-building">Edificio</label><select class="select" id="c-building">
-            ${buildings.map((b) => `<option value="${esc(b.code)}" ${b.code === draft.building ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
         </div>
         <fieldset>
-          <legend>Aula <span class="small muted" id="rooms-count" aria-live="polite"></span></legend>
+          <legend>Aula</legend>
+          <div class="field"><label for="c-building">1. Scegli l'edificio</label><select class="select" id="c-building">
+            ${buildings.map((b) => `<option value="${esc(b.code)}" ${b.code === draft.building ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+          <p class="label-step">2. Scegli l'aula <span class="small muted" id="rooms-count" aria-live="polite"></span></p>
           <label class="check"><input type="checkbox" id="c-onlyfree" ${draft.onlyFree ? 'checked' : ''}>Mostra solo le aule libere</label>
           <div class="rooms" id="rooms"></div>
         </fieldset>
