@@ -3,8 +3,12 @@
 Prototipo cliccabile dell'app di **Futura AUD**, l'associazione studentesca Futura:
 materiale didattico, gruppi studio, eventi, community e sfide per studenti universitari.
 
-## Come aprirlo
-1. Apri la cartella `futura-aud`.
+## Prova online
+👉 **https://fra-cesco.github.io/futura-aud/** — funziona su telefono, tablet e PC.
+Ogni dispositivo/browser ha i suoi dati demo, salvati in locale.
+
+## Come aprirlo in locale
+1. Scarica il progetto (*Code → Download ZIP* su GitHub) e apri la cartella `futura-aud`.
 2. Fai doppio clic su **`index.html`**: si apre nel browser.
 
 Non servono installazioni, build né server. Funziona offline; l'unica risorsa esterna è il font Nunito
