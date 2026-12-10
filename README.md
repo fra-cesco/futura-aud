@@ -29,7 +29,7 @@ Con un dominio diverso compare un messaggio d'errore.
 |---|---|
 | Home | Punti, livello, distintivi recenti, gruppi ed eventi consigliati in base a materie e interessi |
 | Materiale | 6 categorie, filtro per materia, ordinamento, valutazione a stelle, caricamento fittizio |
-| Gruppi | Tab *Unisciti* (filtri per corso, partecipanti, aula, data, ora) e *Crea* (aule libere/occupate in tempo reale simulato) |
+| Gruppi | Tab *Unisciti* (filtri per corso, partecipanti, edificio/aula libera, data, ora) e *Crea* (aule libere/occupate **dal calendario reale UNISA**) |
 | Eventi | *In campus* ed *Extra UNI* con categorie e pulsante "Partecipo" |
 | Community | Chat private/di gruppo/eventi, bacheca anonima (permanente, temporanea 24 h, istantanea), social |
 | Sfide | Trivia, Vero/Falso, Risposta multipla (3–5 opzioni), Flashcards, classifica amici, tornei per materia, duelli |
@@ -53,8 +53,26 @@ DISA-MIS dell'Università degli Studi di Salerno, a.a. **2026/2027**:
 - Fonte: i PDF "Piano degli studi a.a. 2026/2027" su [corsi.unisa.it](https://www.disa.unisa.it/didattica/offerta-formativa), trascritti in `js/data-disamis.js`. Per ogni curriculum la somma dei CFU torna (180 triennali, 120 magistrali).
 - Non sono inclusi i corsi "ad esaurimento". Quando esce il piano del nuovo anno accademico, va aggiornato `js/data-disamis.js`.
 
+## Aule libere (dati reali UNISA)
+La disponibilità delle aule nella sezione Gruppi viene dalla pagina pubblica
+[Occupazione delle aule](https://easycourse.unisa.it/AgendaStudenti/index.php?view=rooms&include=rooms&_lang=it)
+dell'Agenda Web UNISA (EasyCourse).
+
+- **Edifici**: B2, C, C2, D1, D2 del Campus di Fisciano (dove si tengono le lezioni dell'area economica). Si cambiano in `tools/fetch-aule.ps1`.
+- **Come arriva nell'app**: il server UNISA non permette ai siti esterni di leggere i dati direttamente dal browser.
+  Per questo una GitHub Action (`.github/workflows/pages.yml`) esegue `tools/fetch-aule.ps1`
+  **ogni 30 minuti nei giorni feriali** (07–21) e a ogni push, genera `js/data-aule.js` con le prenotazioni di oggi
+  e dei 9 giorni successivi, e ripubblica il sito.
+- **"In tempo reale"**: l'app calcola libera/occupata dall'orario scelto (o dall'ora attuale) e, con la schermata
+  Gruppi aperta, ricarica i dati ogni 5 minuti.
+- **Privacy**: dagli eventi si tengono solo aula, orario, tipo e titolo della lezione; nomi ed e-mail di docenti e prenotanti vengono scartati.
+- **Limiti**: un'aula senza prenotazioni può comunque essere chiusa o occupata informalmente; nel weekend e fuori
+  dalla fascia 8–20 l'app lo segnala. Per le date non ancora coperte compare "Calendario non ancora pubblicato".
+- **Copia locale**: aprendo `index.html` dal disco si usa l'istantanea di `js/data-aule.js` salvata nel repository
+  (si aggiorna con `powershell -File tools/fetch-aule.ps1`). Senza dati l'app torna alla disponibilità simulata.
+
 ## Dati e salvataggio
-- Tutti i dati sono **fittizi**, tranne i piani di studio DISA-MIS (vedi sopra).
+- Tutti i dati sono **fittizi**, tranne i piani di studio DISA-MIS e l'occupazione delle aule (vedi sopra).
 - Lo stato (profilo, iscrizioni, punti, distintivi, post, materiali, chat) è salvato nel `localStorage`
   del browser con la chiave **`futura_aud_v1`**.
 - Se il `localStorage` non è disponibile (es. alcune modalità private), l'app funziona lo stesso ma senza salvare.
@@ -65,7 +83,7 @@ DISA-MIS dell'Università degli Studi di Salerno, a.a. **2026/2027**:
 
 ## Cosa è simulato
 - Login: nessuna autenticazione reale, viene controllato solo il dominio dell'e-mail.
-- Disponibilità delle aule: pseudo-casuale, aggiornata ogni 20 secondi mentre la schermata Gruppi è aperta.
+- Gruppi studio di esempio (le aule invece sono reali: vedi sopra).
 - Scadenze della bacheca: calcolate dai timestamp quando la bacheca viene mostrata (nessun timer in background).
   - Permanente: visibile da lunedì a venerdì della settimana di pubblicazione, poi in archivio.
   - Temporaneo: scompare dopo 24 ore.
@@ -89,6 +107,9 @@ futura-aud/
 ├── css/styles.css    design system (variabili in :root), componenti, responsive
 ├── js/data.js        dataset fittizi e costanti
 ├── js/data-disamis.js piani di studio DISA-MIS a.a. 2026/27 (dati reali)
+├── js/data-aule.js   occupazione aule UNISA (generato da tools/fetch-aule.ps1)
+├── tools/            script che scarica i dati delle aule
+├── .github/workflows pubblicazione su Pages + aggiornamento aule ogni 30 minuti
 ├── js/store.js       persistenza localStorage + helper di dominio
 ├── js/ui.js          helper UI (toast, modali, tab, coriandoli, punti/distintivi)
 ├── js/router.js      navigazione via hash, senza ricaricare la pagina

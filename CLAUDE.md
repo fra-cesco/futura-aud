@@ -8,7 +8,7 @@ sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre 
 ## Stack
 - HTML, CSS e JavaScript vanilla. Nessun framework, nessuna dipendenza npm, nessun bundler.
 - Niente ES modules (non funzionano da `file://`): ogni file è uno script classico che si registra sul namespace globale `window.FA`.
-- Ordine di caricamento (in `index.html`): `data.js` → `data-disamis.js` → `store.js` → `ui.js` → `views/*.js` → `router.js` → `app.js`.
+- Ordine di caricamento (in `index.html`): `data.js` → `data-disamis.js` → `data-aule.js` → `store.js` → `ui.js` → `views/*.js` → `router.js` → `app.js`.
 - Unica risorsa esterna consentita: il font Google (Nunito). Nessun'altra chiamata di rete.
 
 ## Struttura
@@ -17,6 +17,12 @@ sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre 
   (`FA.data.COURSES`). Non inventare insegnamenti o CFU: aggiornare solo dai PDF su corsi.unisa.it.
   Voce d'anno: `['Nome', CFU]` esame, `['Nome', CFU, 'x']` attività non d'esame, `{ choose, cfu, options }` gruppo a scelta.
   Helper in `FA.model`: `path()`, `planSubjects()`, `allSubjects()`.
+- `js/data-aule.js` — **generato** da `tools/fetch-aule.ps1` (Agenda Web UNISA, `rooms_call.php`): `FA.liveRooms`
+  con `rooms` e `days[YYYY-MM-DD][codiceAula] = [[daMin, aMin, tipo, titolo]]`. Non modificarlo a mano.
+  Lo rigenera la GitHub Action `.github/workflows/pages.yml` (ogni 30 min nei feriali), che pubblica anche il sito
+  (Pages con sorgente "GitHub Actions"). Non salvare mai nomi/e-mail di docenti o prenotanti.
+  Helper in `FA.model`: `isLive()`, `rooms()`, `room(id)`, `buildings()`, `roomStatus(id, data, ora, durata)`.
+  Senza dati validi l'app usa `D.ROOMS` con disponibilità simulata.
 - `js/store.js` — stato persistente (`FA.store`) e helper di dominio (`FA.model`).
 - `js/ui.js` — helper di interfaccia (`FA.ui`): escape, toast, modali, tab, coriandoli, punti e distintivi.
 - `js/router.js` — router basato sull'hash (`#/home`, `#/sfide/trivia`, …).

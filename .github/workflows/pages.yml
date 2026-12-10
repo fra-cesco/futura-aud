@@ -1,0 +1,42 @@
+# Scarica l'occupazione delle aule dal calendario pubblico UNISA e pubblica il sito su GitHub Pages.
+# Gira a ogni push su main, ogni 30 minuti nei giorni feriali (07–21 ora italiana) e a mano.
+name: Aule UNISA e pubblicazione
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/30 5-19 * * 1-5'   # UTC
+    - cron: '0 7 * * 0,6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scarica l'occupazione delle aule
+        shell: pwsh
+        run: ./tools/fetch-aule.ps1
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

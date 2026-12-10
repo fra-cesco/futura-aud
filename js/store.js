@@ -111,8 +111,82 @@
   /* ---------- Helper di dominio ---------- */
   const todayIso = () => D.dayOffset(0);
 
+  /* ---------- Aule: dati reali UNISA (js/data-aule.js) o simulazione ---------- */
+  const toMin = (hhmm) => { const p = String(hhmm || '0:0').split(':'); return (+p[0]) * 60 + (+p[1] || 0); };
+  const fmtMin = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  let liveCache = null;
+
+  /** Dati reali, se il file generato contiene aule; altrimenti null (→ simulazione). */
+  function live() {
+    const L = window.FA.liveRooms;
+    if (!L || !Array.isArray(L.rooms) || !L.rooms.length) return null;
+    if (!liveCache || liveCache.src !== L) {
+      liveCache = {
+        src: L,
+        rooms: L.rooms.map((r) => ({ id: r.id, name: /^(aula|sala|lab)/i.test(r.name) ? r.name : 'Aula ' + r.name, building: L.buildings[r.b] || r.b, buildingCode: r.b, seats: r.seats }))
+          .sort((a, b) => a.building.localeCompare(b.building) || a.name.localeCompare(b.name, 'it', { numeric: true }))
+      };
+    }
+    return liveCache;
+  }
+
+  /** Simulazione (senza dati reali): stabile per aula, giorno e ora. */
+  function simulatedBusy(room, date, time) {
+    const seed = (room.id + date + time).split('').reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 100000, 7);
+    const x = Math.sin(seed) * 43758.5453;
+    return x - Math.floor(x) < (room.busyRate || 0.4);
+  }
+
   FA.model = {
-    room(id) { return D.ROOMS.find((r) => r.id === id); },
+    toMin, fmtMin,
+
+    /** true se le aule vengono dal calendario UNISA. */
+    isLive() { return !!live(); },
+    liveInfo() { return window.FA.liveRooms || null; },
+
+    rooms() { const L = live(); return L ? L.rooms : D.ROOMS; },
+
+    room(id) {
+      return FA.model.rooms().find((r) => r.id === id) || D.ROOMS.find((r) => r.id === id)
+        || { id, name: 'Aula non più disponibile', building: '', seats: 0 };
+    },
+
+    /** Edifici con aule: [{ code, name }]. */
+    buildings() {
+      const seen = {};
+      return FA.model.rooms().filter((r) => !seen[r.building] && (seen[r.building] = true))
+        .map((r) => ({ code: r.buildingCode || r.building, name: r.building }));
+    },
+
+    /**
+     * Stato di un'aula per un intervallo (data ISO, ora "HH:MM", durata in minuti).
+     * → { state: 'free' | 'busy' | 'unknown', event?: [da, a, tipo, titolo], freeUntil?: minuti | null }
+     */
+    roomStatus(roomId, date, time, duration) {
+      const start = toMin(time);
+      const end = start + (duration || 120);
+      const L = live();
+      const room = FA.model.room(roomId);
+      if (!L || !room.buildingCode) {
+        return simulatedBusy(room, date, time) ? { state: 'busy', event: null } : { state: 'free', freeUntil: null };
+      }
+      const day = FA.model.liveInfo().days[date];
+      if (!day) return { state: 'unknown' };
+      const events = (day[roomId] || []).slice().sort((a, b) => a[0] - b[0]);
+      const clash = events.find((e) => e[0] < end && e[1] > start);
+      if (clash) return { state: 'busy', event: clash };
+      const next = events.find((e) => e[0] >= end);
+      // Il calendario UNISA copre 08:00–20:00 dei giorni feriali: fuori da lì l'edificio potrebbe essere chiuso
+      const wd = new Date(date + 'T12:00:00').getDay();
+      const caution = wd === 0 || wd === 6 ? 'weekend' : (start < 480 || end > 1200) ? 'hours' : '';
+      return { state: 'free', freeUntil: next ? next[0] : null, caution };
+    },
+
+    /** Stato in questo momento (per il filtro "libere ora"). */
+    roomStatusNow(roomId) {
+      const now = new Date();
+      return FA.model.roomStatus(roomId, D.dayOffset(0), fmtMin(now.getHours() * 60 + now.getMinutes()), 1);
+    },
 
     /* ---------- Percorso di studi (DISA-MIS) ---------- */
     course(code) { return D.COURSES.find((c) => c.code === code) || D.COURSES[0]; },
@@ -151,9 +225,18 @@
     /** Gruppi di esempio + creati dall'utente, con conteggio membri aggiornato. */
     groups() {
       const s = FA.store.state;
-      const seed = D.GROUPS.map((g) => {
+      const L = live();
+      const seed = D.GROUPS.map((g, k) => {
         const joined = s.joinedGroups.includes(g.id);
-        return Object.assign({}, g, { joined, mine: false, members: g.members + (joined ? 1 : 0) });
+        // Con i dati reali i gruppi di esempio usano un'aula vera, libera a quell'ora se possibile
+        let roomId = g.roomId;
+        if (L) {
+          const n = L.rooms.length;
+          const pick = Array.from({ length: n }, (_, i) => L.rooms[(k * 11 + i) % n])
+            .find((r) => r.seats >= g.max && FA.model.roomStatus(r.id, g.date, g.time, 120).state === 'free');
+          roomId = (pick || L.rooms[(k * 11) % n]).id;
+        }
+        return Object.assign({}, g, { roomId, joined, mine: false, members: g.members + (joined ? 1 : 0) });
       });
       const mine = s.createdGroups.map((g) => Object.assign({}, g, { joined: true, mine: true, members: 1 }));
       return seed.concat(mine)
