@@ -1,0 +1,40 @@
+# Futura AUD — prototipo
+
+## Scopo
+Prototipo cliccabile dell'app di **Futura AUD**, l'associazione studentesca Futura, per studenti universitari italiani:
+materiale didattico valutato, gruppi studio con aule in tempo reale, eventi, community (chat, bacheca anonima, social),
+sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre `index.html` nel browser, senza build né server.
+
+## Stack
+- HTML, CSS e JavaScript vanilla. Nessun framework, nessuna dipendenza npm, nessun bundler.
+- Niente ES modules (non funzionano da `file://`): ogni file è uno script classico che si registra sul namespace globale `window.FA`.
+- Ordine di caricamento (in `index.html`): `data.js` → `store.js` → `ui.js` → `views/*.js` → `router.js` → `app.js`.
+- Unica risorsa esterna consentita: il font Google (Nunito). Nessun'altra chiamata di rete.
+
+## Struttura
+- `js/data.js` — dataset fittizi e costanti (`FA.data`).
+- `js/store.js` — stato persistente (`FA.store`) e helper di dominio (`FA.model`).
+- `js/ui.js` — helper di interfaccia (`FA.ui`): escape, toast, modali, tab, coriandoli, punti e distintivi.
+- `js/router.js` — router basato sull'hash (`#/home`, `#/sfide/trivia`, …).
+- `js/views/<nome>.js` — una funzione per schermata: `FA.views.<nome> = (root, params) => cleanup?`.
+- `js/app.js` — bootstrap.
+
+## Convenzioni di codice
+- **Nomi nel codice in inglese** (variabili, funzioni, id, classi CSS, chiavi dello stato).
+- **Testi dell'interfaccia in italiano**, tono giovane, diretto e amichevole.
+- Ogni testo inserito dall'utente passa da `FA.ui.esc()` prima di finire in `innerHTML`.
+- Colori, raggi, ombre e font solo tramite le variabili CSS in `:root` (`css/styles.css`). Contrasto minimo WCAG AA.
+- Accessibilità: target touch ≥ 44px, `aria-label` sui controlli con sola icona, navigazione da tastiera, rispetto di `prefers-reduced-motion`.
+- Ogni lista ha uno stato vuoto gentile (`.empty`).
+- Una view che avvia timer o listener globali restituisce una funzione di cleanup: il router la chiama al cambio schermata.
+- La bacheca anonima simula le scadenze **solo con i timestamp**, calcolati al render: nessun timer in background.
+
+## Costanti importanti
+- Chiave di storage localStorage: **`futura_aud_v1`** (`FA.data.STORAGE_KEY`).
+- Dominio istituzionale per l'accesso: **`ISTITUTIONAL_DOMAIN = 'studenti.esempio.it'`** in `js/data.js` (segnaposto, da sostituire col dominio reale).
+- Tutte le letture/scritture di localStorage sono in `try/catch`: senza storage l'app funziona lo stesso, senza persistenza.
+
+## Da definire (non inventare)
+- Prezzi dei piani: segnaposto visibile `€X`.
+- Percentuali degli sconti per studenti in corso / ISEE / CFU.
+- Regola CFU "più di 3/7 dei CFU previsti": da verificare con l'associazione.
