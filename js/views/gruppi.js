@@ -1,4 +1,4 @@
-/* Gruppi studio: crea / unisciti, con disponibilità aule simulata in tempo reale. */
+﻿/* Gruppi studio: crea / unisciti, con disponibilità aule simulata in tempo reale. */
 window.FA.views = window.FA.views || {};
 
 FA.views.gruppi = function (root) {
@@ -38,7 +38,7 @@ FA.views.gruppi = function (root) {
     panel.innerHTML = `
       <div class="filters">
         <div class="field"><label for="g-subject">Corso</label><select class="select" id="g-subject">
-          <option value="all">Tutti</option>${D.SUBJECTS.map((s) => `<option ${filters.subject === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
+          <option value="all">Tutti</option>${FA.model.allSubjects().map((s) => `<option ${filters.subject === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
         <div class="field"><label for="g-size">Partecipanti</label><select class="select" id="g-size">
           <option value="all">Qualsiasi</option>
           <option value="small" ${filters.size === 'small' ? 'selected' : ''}>Piccolo (max 5)</option>
@@ -146,7 +146,7 @@ FA.views.gruppi = function (root) {
       <form class="card" id="create-form" novalidate>
         <div class="form-grid">
           <div class="field span-2"><label for="c-subject">Corso (materia)</label><select class="select" id="c-subject">
-            ${D.SUBJECTS.map((s) => `<option ${FA.store.state.profile.subjects[0] === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
+            ${FA.model.allSubjects().map((s) => `<option ${FA.store.state.profile.subjects[0] === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
           <div class="field"><label for="c-min">Partecipanti minimi</label><input class="input" type="number" id="c-min" min="2" max="30" value="2"></div>
           <div class="field"><label for="c-max">Partecipanti massimi</label><input class="input" type="number" id="c-max" min="2" max="30" value="6"></div>
           <div class="field"><label for="c-date">Data</label><input class="input" type="date" id="c-date" min="${D.dayOffset(0)}" value="${D.dayOffset(1)}"></div>

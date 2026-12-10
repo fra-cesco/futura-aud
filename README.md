@@ -33,11 +33,28 @@ Con un dominio diverso compare un messaggio d'errore.
 | Eventi | *In campus* ed *Extra UNI* con categorie e pulsante "Partecipo" |
 | Community | Chat private/di gruppo/eventi, bacheca anonima (permanente, temporanea 24 h, istantanea), social |
 | Sfide | Trivia, Vero/Falso, Risposta multipla (3–5 opzioni), Flashcards, classifica amici, tornei per materia, duelli |
-| Profilo | Dati personali, ruolo con badge, spunte per gli sconti, distintivi, logout, **Reset dati demo** |
+| Profilo | Dati personali, **percorso di studi DISA-MIS** (corso, curriculum, anno, piano completo), ruolo con badge, spunte per gli sconti, distintivi, logout, **Reset dati demo** |
 | Piani e prezzi | Dal Profilo: Free, Mensile, Semestrale (-15%), Annuale (-35%) con sconto calcolato dalle spunte |
 
+## Piani di studio DISA-MIS (dati reali)
+Nel Profilo, alla voce **Percorso di studi**, si sceglie corso, curriculum e anno tra tutti i percorsi del
+DISA-MIS dell'Università degli Studi di Salerno, a.a. **2026/2027**:
+
+| Corso | Classe | Curricula |
+|---|---|---|
+| Economia e Management (SA127) | L-18 | Management · Management e informatica · Amministrazione, finanza e controllo · Management e sostenibilità |
+| Studi Diplomatici, Internazionali e sulla Sicurezza Globale (SA125) | L-36 | Studi Diplomatici e Strategie per la Global Security · Geopolitica per la Sicurezza del Mediterraneo |
+| Consulenza e Management Aziendale (SA221) | LM-77 | CPI · Management Strategico · Management e Innovazione · Management e Intelligenza Artificiale |
+| Data Science e Gestione dell'Innovazione (SA228) | LM-Data | Data Science and Artificial Intelligence · Cyber Risk Management for Advanced Defence Strategies |
+| Global Studies and EU (SA225) | LM-52 | International Politics and Security Governance · Policies for European Union Strategies |
+
+- Il piano mostra insegnamenti e CFU anno per anno; nei gruppi "a scelta" (es. lingue, insegnamento opzionale) si seleziona l'opzione.
+- Le **materie preferite** si scelgono tra gli esami del proprio piano e guidano i consigli in Home; i filtri di Materiale e Gruppi propongono per prime le materie del piano.
+- Fonte: i PDF "Piano degli studi a.a. 2026/2027" su [corsi.unisa.it](https://www.disa.unisa.it/didattica/offerta-formativa), trascritti in `js/data-disamis.js`. Per ogni curriculum la somma dei CFU torna (180 triennali, 120 magistrali).
+- Non sono inclusi i corsi "ad esaurimento". Quando esce il piano del nuovo anno accademico, va aggiornato `js/data-disamis.js`.
+
 ## Dati e salvataggio
-- Tutti i dati sono **fittizi**.
+- Tutti i dati sono **fittizi**, tranne i piani di studio DISA-MIS (vedi sopra).
 - Lo stato (profilo, iscrizioni, punti, distintivi, post, materiali, chat) è salvato nel `localStorage`
   del browser con la chiave **`futura_aud_v1`**.
 - Se il `localStorage` non è disponibile (es. alcune modalità private), l'app funziona lo stesso ma senza salvare.
@@ -71,6 +88,7 @@ futura-aud/
 ├── index.html        shell dell'app e navigazione
 ├── css/styles.css    design system (variabili in :root), componenti, responsive
 ├── js/data.js        dataset fittizi e costanti
+├── js/data-disamis.js piani di studio DISA-MIS a.a. 2026/27 (dati reali)
 ├── js/store.js       persistenza localStorage + helper di dominio
 ├── js/ui.js          helper UI (toast, modali, tab, coriandoli, punti/distintivi)
 ├── js/router.js      navigazione via hash, senza ricaricare la pagina

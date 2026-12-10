@@ -29,7 +29,7 @@ FA.views.home = function (root) {
   const hello = hour < 13 ? 'Buongiorno' : hour < 18 ? 'Buon pomeriggio' : 'Buonasera';
 
   root.innerHTML = `
-    ${FA.ui.pageHeader(`${hello}, ${esc(p.firstName || 'studente')}! <span aria-hidden="true">🐜</span>`, 'Ecco cosa succede oggi nel tuo campus.')}
+    ${FA.ui.pageHeader(`${hello}, ${esc(p.firstName || 'studente')}! <span aria-hidden="true">🐜</span>`, `${esc(FA.model.path().course.name)} · ${FA.model.path().year}° anno — ecco cosa succede oggi nel tuo campus.`)}
 
     <section class="card card-purple" aria-labelledby="pts-title">
       <div class="row row-between">

@@ -233,7 +233,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   transition: background .2s, border-color .2s, color .2s;
 }
 .chip[aria-pressed="true"], .chip.is-active { background: var(--c-purple); border-color: var(--c-purple); color: #fff; }
-.chip-check { display: inline-flex; align-items: center; gap: 6px; }
+.chip-check { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 1; max-width: 100%; text-align: left; }
 .chip-check input { position: absolute; opacity: 0; pointer-events: none; }
 .chip-check:has(input:checked) { background: var(--c-teal); border-color: var(--c-teal); color: #fff; }
 .chip-check:has(input:focus-visible) { box-shadow: var(--focus-ring); }
@@ -374,6 +374,28 @@ legend { font-weight: 800; font-size: var(--fs-sm); margin-bottom: 6px; padding:
 }
 .avatar-sm { width: 40px; height: 40px; font-size: 1rem; border-width: 2px; }
 .profile-head { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- Piano di studi (profilo) ---------- */
+.plan-year {
+  border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-bg);
+  margin-top: 10px; padding: 0 14px;
+}
+.plan-year[open] { background: var(--c-surface); box-shadow: var(--shadow); }
+.plan-year summary {
+  cursor: pointer; min-height: var(--touch); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: var(--fs-md);
+}
+.plan-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.plan-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 10px 2px; border-top: 1px solid var(--c-border); font-weight: 700;
+}
+.plan-row .badge { flex: 0 0 auto; }
+.plan-row.is-activity { color: var(--c-muted); font-weight: 600; }
+.plan-choice { display: block; }
+.plan-choice fieldset { margin: 0; }
+.plan-choice legend { font-size: var(--fs-md); margin-bottom: 4px; }
+.plan-choice .check { font-weight: 600; }
 
 /* ---------- Piani ---------- */
 .plan { position: relative; display: flex; flex-direction: column; }

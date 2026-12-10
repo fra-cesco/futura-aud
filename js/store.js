@@ -23,13 +23,14 @@
         firstName: '',
         lastName: '',
         age: 21,
-        bio: 'Al secondo anno di Informatica. Mi piacciono gli algoritmi, il calcetto e i giochi da tavolo.',
-        subjects: ['Algoritmi e Strutture Dati', 'Basi di Dati'],
-        interests: ['Tecnologia', 'Gaming', 'Sport'],
-        department: D.COURSE.department,
-        degree: D.COURSE.degree,
-        curriculum: D.COURSE.curriculum,
-        studyPlan: D.COURSE.studyPlan,
+        bio: 'Al secondo anno di Economia e Management. Mi piacciono i numeri, il calcetto e i giochi da tavolo.',
+        subjects: ['Ragioneria generale e applicata', 'Economia e gestione delle imprese', 'Statistica'],
+        interests: ['Carriera', 'Gaming', 'Sport'],
+        // Percorso di studi DISA-MIS (vedi data-disamis.js)
+        courseCode: D.DEFAULT_PATH.courseCode,
+        curriculumId: D.DEFAULT_PATH.curriculumId,
+        year: D.DEFAULT_PATH.year,
+        planChoices: {}, // { "SA125|geopolitica|1|5": "Lingua e linguistica inglese I" }
         role: 'studente',
         discounts: { inCorso: true, isee: false, cfu: false }
       },
@@ -75,6 +76,18 @@
         stats: Object.assign(base.stats, saved.stats || {})
       });
       state.profile.discounts = Object.assign({ inCorso: false, isee: false, cfu: false }, state.profile.discounts || {});
+      // Profili salvati prima dei piani DISA-MIS: percorso di default e materie riallineate
+      // (base.profile è stato fuso con quello salvato: i valori di default si rileggono da defaults())
+      const fresh = defaults().profile;
+      const savedCode = saved.profile && saved.profile.courseCode;
+      if (!D.COURSES.some((c) => c.code === savedCode)) {
+        Object.assign(state.profile, { courseCode: fresh.courseCode, curriculumId: fresh.curriculumId, year: fresh.year });
+      }
+      ['department', 'degree', 'curriculum', 'studyPlan'].forEach((k) => delete state.profile[k]);
+      state.profile.planChoices = state.profile.planChoices || {};
+      const known = FA.model.allSubjects();
+      state.profile.subjects = (state.profile.subjects || []).filter((s) => known.includes(s));
+      if (!state.profile.subjects.length) state.profile.subjects = fresh.subjects.slice();
     } else {
       state = base;
     }
@@ -100,6 +113,40 @@
 
   FA.model = {
     room(id) { return D.ROOMS.find((r) => r.id === id); },
+
+    /* ---------- Percorso di studi (DISA-MIS) ---------- */
+    course(code) { return D.COURSES.find((c) => c.code === code) || D.COURSES[0]; },
+
+    /** Corso e curriculum del profilo, con fallback validi. */
+    path() {
+      const p = FA.store.state.profile;
+      const course = FA.model.course(p.courseCode);
+      const curriculum = course.curricula.find((c) => c.id === p.curriculumId) || course.curricula[0];
+      const year = Math.min(Math.max(1, p.year || 1), course.years);
+      return { course, curriculum, year };
+    },
+
+    /** Chiave di un gruppo a scelta nel piano (per salvare l'opzione scelta). */
+    choiceKey(course, curriculum, year, index) { return [course.code, curriculum.id, year, index].join('|'); },
+
+    /** Esami (non attività) del piano del profilo, in ordine di anno; include le opzioni scelte. */
+    planSubjects() {
+      const { course, curriculum } = FA.model.path();
+      const choices = FA.store.state.profile.planChoices || {};
+      const out = [];
+      curriculum.plan.forEach((items, y) => items.forEach((it, i) => {
+        if (Array.isArray(it)) { if (it[2] !== 'x') out.push(it[0]); return; }
+        const picked = choices[FA.model.choiceKey(course, curriculum, y + 1, i)];
+        if (picked) out.push(picked);
+      }));
+      return out.filter((s, i) => out.indexOf(s) === i);
+    },
+
+    /** Materie per filtri e selettori: quelle del piano + quelle dei contenuti demo. */
+    allSubjects() {
+      const plan = FA.model.planSubjects();
+      return plan.concat(D.SUBJECTS.filter((s) => !plan.includes(s)));
+    },
 
     /** Gruppi di esempio + creati dall'utente, con conteggio membri aggiornato. */
     groups() {

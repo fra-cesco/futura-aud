@@ -28,9 +28,12 @@ FA.views.profilo = function (root) {
             <span class="badge ${role.color}" title="${esc(role.desc)}">${role.icon} ${esc(role.label)}</span>
             <span class="badge badge-yellow">Livello ${lv.level} · ${s.points} punti</span>
             ${discounts.length ? '<span class="badge badge-success">🏷️ Sconto applicabile</span>' : ''}
+            <p class="small" id="path-summary" style="margin:8px 0 0">${pathSummary()}</p>
           </div>
         </div>
       </section>
+
+      <section class="card" id="path-card" aria-labelledby="path-title"></section>
 
       <form class="card" id="profile-form" novalidate aria-labelledby="pf-title">
         <h2 id="pf-title">Dati personali</h2>
@@ -45,12 +48,7 @@ FA.views.profilo = function (root) {
             <p class="hint" id="role-hint">${esc(role.desc)} (Nella demo puoi cambiarlo per vedere i badge.)</p>
           </div>
           <div class="field span-2"><label for="bio">Biografia</label><textarea class="textarea" id="bio" name="bio" maxlength="300">${esc(p.bio)}</textarea></div>
-          <div class="field"><label for="department">Dipartimento</label><input class="input" id="department" name="department" value="${esc(p.department)}"></div>
-          <div class="field"><label for="degree">Corso di laurea</label><input class="input" id="degree" name="degree" value="${esc(p.degree)}"></div>
-          <div class="field"><label for="curriculum">Curriculum</label><input class="input" id="curriculum" name="curriculum" value="${esc(p.curriculum)}"></div>
-          <div class="field"><label for="studyPlan">Piano di studi</label><input class="input" id="studyPlan" name="studyPlan" value="${esc(p.studyPlan)}"></div>
         </div>
-        <fieldset><legend>Materie preferite</legend><div class="chips">${chipChecks('subjects', D.SUBJECTS, p.subjects)}</div></fieldset>
         <fieldset><legend>Interessi</legend><div class="chips">${chipChecks('interests', D.INTERESTS, p.interests)}</div></fieldset>
         <p class="error" id="pf-error" role="alert"></p>
         <button class="btn btn-primary" type="submit">Salva profilo</button>
@@ -90,7 +88,134 @@ FA.views.profilo = function (root) {
     bind();
   }
 
+  /* =================== Percorso di studi (DISA-MIS) =================== */
+
+  function pathSummary() {
+    const { course, curriculum, year } = FA.model.path();
+    return `🎓 <strong>${esc(course.name)}</strong> (${esc(course.cls)}) · ${esc(curriculum.name)} · ${year}° anno`;
+  }
+
+  const itemCfu = (it) => (Array.isArray(it) ? it[1] : it.cfu);
+
+  function yearHtml(course, curriculum, items, y, currentYear) {
+    const yr = y + 1;
+    const choices = FA.store.state.profile.planChoices;
+    const total = items.reduce((n, it) => n + itemCfu(it), 0);
+    const rows = items.map((it, i) => {
+      if (Array.isArray(it)) {
+        const activity = it[2] === 'x';
+        return `<li class="plan-row ${activity ? 'is-activity' : ''}">
+          <span>${esc(it[0])}${activity ? ' <span class="xsmall muted">(attività)</span>' : ''}</span>
+          <span class="badge ${activity ? '' : 'badge-teal'}">${it[1]} CFU</span></li>`;
+      }
+      const key = FA.model.choiceKey(course, curriculum, yr, i);
+      const picked = choices[key];
+      return `<li class="plan-row plan-choice">
+        <fieldset>
+          <legend>${esc(it.choose)} <span class="badge badge-orange">${it.cfu} CFU</span>${picked ? '' : ' <span class="xsmall muted">— da scegliere</span>'}</legend>
+          ${it.options.map((o) => `<label class="check"><input type="radio" name="ch-${esc(key)}" data-choice="${esc(key)}" value="${esc(o)}" ${picked === o ? 'checked' : ''}>${esc(o)}</label>`).join('')}
+        </fieldset></li>`;
+    }).join('');
+    return `<details class="plan-year" ${yr === currentYear ? 'open' : ''}>
+      <summary><strong>${yr}° anno</strong> <span class="badge">${total} CFU</span>${yr === currentYear ? ' <span class="badge badge-success">Il tuo anno</span>' : ''}</summary>
+      <ul class="plan-list">${rows}</ul>
+    </details>`;
+  }
+
+  function renderPath(focusId) {
+    const card = root.querySelector('#path-card');
+    const p = FA.store.state.profile;
+    const { course, curriculum, year } = FA.model.path();
+    const opt = (c) => `<option value="${c.code}" ${c.code === course.code ? 'selected' : ''}>${esc(c.name)} (${esc(c.cls)})</option>`;
+    const planSubjects = FA.model.planSubjects();
+    const total = curriculum.plan.reduce((n, items) => n + items.reduce((m, it) => m + itemCfu(it), 0), 0);
+
+    card.innerHTML = `
+      <div class="card-title"><h2 id="path-title">Percorso di studi</h2><span class="badge badge-teal">a.a. ${esc(D.DEPARTMENT.academicYear)}</span></div>
+      <p class="muted small">Dipartimento <strong>${esc(D.DEPARTMENT.short)}</strong> · ${esc(D.DEPARTMENT.university)}</p>
+      <div class="form-grid">
+        <div class="field span-2"><label for="path-course">Corso di laurea</label>
+          <select class="select" id="path-course">
+            <optgroup label="Lauree triennali">${D.COURSES.filter((c) => c.years === 3).map(opt).join('')}</optgroup>
+            <optgroup label="Lauree magistrali">${D.COURSES.filter((c) => c.years !== 3).map(opt).join('')}</optgroup>
+          </select></div>
+        <div class="field"><label for="path-curr">Curriculum</label>
+          <select class="select" id="path-curr">${course.curricula.map((c) => `<option value="${c.id}" ${c.id === curriculum.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label for="path-year">Anno di corso</label>
+          <select class="select" id="path-year">${Array.from({ length: course.years }, (_, i) => `<option value="${i + 1}" ${i + 1 === year ? 'selected' : ''}>${i + 1}° anno</option>`).join('')}</select></div>
+      </div>
+
+      <fieldset><legend>Materie preferite <span class="hint">· scegli tra gli esami del tuo piano</span></legend>
+        <div class="chips">${planSubjects.length ? planSubjects.map((v, i) => `
+          <label class="chip chip-check"><input type="checkbox" data-subject value="${esc(v)}" id="subj-${i}" ${p.subjects.includes(v) ? 'checked' : ''}>${esc(v)}</label>`).join('')
+          : '<p class="muted small">Nessun esame nel piano selezionato.</p>'}</div>
+      </fieldset>
+
+      <h3 style="margin-top:8px">Piano di studi <span class="badge">${total} CFU</span></h3>
+      ${curriculum.plan.map((items, y) => yearHtml(course, curriculum, items, y, year)).join('')}
+
+      ${course.electives.length ? `<details class="plan-year">
+        <summary><strong>Scelte libere consigliate</strong> <span class="badge">${course.electives.length}</span></summary>
+        ${course.electivesNote ? `<p class="small muted" style="margin:8px 0">${esc(course.electivesNote)}</p>` : ''}
+        <ul class="plan-list">${course.electives.map((e) => `<li class="plan-row"><span>${esc(e)}</span></li>`).join('')}</ul>
+      </details>` : ''}
+
+      <p class="hint" style="margin-top:12px">Fonte: <a href="${course.planUrl}" target="_blank" rel="noopener">piano degli studi ufficiale ${esc(course.code)} (PDF)</a>
+        · <a href="${course.site}" target="_blank" rel="noopener">sito del corso</a>. Per la compilazione vale sempre quanto pubblicato dall'Ateneo su ESSE3.</p>`;
+
+    bindPath();
+    root.querySelector('#path-summary').innerHTML = pathSummary();
+    if (focusId) { const el = root.querySelector('#' + focusId); if (el) el.focus(); }
+  }
+
+  /** Dopo un cambio di corso/curriculum tiene solo le materie preferite presenti nel nuovo piano. */
+  function realignSubjects(s) {
+    const plan = FA.model.planSubjects();
+    s.profile.subjects = s.profile.subjects.filter((x) => plan.includes(x));
+    if (!s.profile.subjects.length) {
+      const { curriculum, year } = FA.model.path();
+      s.profile.subjects = curriculum.plan[year - 1].filter((it) => Array.isArray(it) && it[2] !== 'x').slice(0, 3).map((it) => it[0]);
+    }
+  }
+
+  function bindPath() {
+    const card = root.querySelector('#path-card');
+    card.querySelector('#path-course').addEventListener('change', (e) => {
+      const course = FA.model.course(e.target.value);
+      FA.store.update((s) => {
+        s.profile.courseCode = course.code;
+        s.profile.curriculumId = course.curricula[0].id;
+        s.profile.year = Math.min(s.profile.year || 1, course.years);
+        realignSubjects(s);
+      });
+      FA.ui.toast('Corso aggiornato: ' + course.name);
+      renderPath('path-course');
+    });
+    card.querySelector('#path-curr').addEventListener('change', (e) => {
+      FA.store.update((s) => { s.profile.curriculumId = e.target.value; realignSubjects(s); });
+      FA.ui.toast('Curriculum aggiornato');
+      renderPath('path-curr');
+    });
+    card.querySelector('#path-year').addEventListener('change', (e) => {
+      FA.store.update((s) => { s.profile.year = Number(e.target.value); });
+      renderPath('path-year');
+    });
+    card.querySelectorAll('[data-subject]').forEach((cb) => cb.addEventListener('change', () => {
+      FA.store.update((s) => {
+        s.profile.subjects = cb.checked ? s.profile.subjects.concat(cb.value) : s.profile.subjects.filter((x) => x !== cb.value);
+      });
+    }));
+    card.querySelectorAll('[data-choice]').forEach((r) => r.addEventListener('change', () => {
+      FA.store.update((s) => { s.profile.planChoices[r.dataset.choice] = r.value; });
+      FA.ui.toast('Scelta salvata nel piano ✅', 'success');
+      renderPath();
+      const again = root.querySelector('input[data-choice="' + CSS.escape(r.dataset.choice) + '"]:checked');
+      if (again) again.focus();
+    }));
+  }
+
   function bind() {
+    renderPath();
     const form = root.querySelector('#profile-form');
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -107,11 +232,6 @@ FA.views.profilo = function (root) {
           age,
           role: f.get('role'),
           bio: String(f.get('bio') || '').trim(),
-          department: String(f.get('department') || '').trim(),
-          degree: String(f.get('degree') || '').trim(),
-          curriculum: String(f.get('curriculum') || '').trim(),
-          studyPlan: String(f.get('studyPlan') || '').trim(),
-          subjects: f.getAll('subjects'),
           interests: f.getAll('interests')
         });
       });
@@ -128,7 +248,7 @@ FA.views.profilo = function (root) {
         // Aggiorna solo il badge in testata, senza perdere il focus
         const head = root.querySelector('.profile-head');
         const badge = head.querySelector('.badge-success');
-        if (n && !badge) head.querySelector('div').insertAdjacentHTML('beforeend', '<span class="badge badge-success">🏷️ Sconto applicabile</span>');
+        if (n && !badge) head.querySelector('#path-summary').insertAdjacentHTML('beforebegin', '<span class="badge badge-success">🏷️ Sconto applicabile</span>');
         if (!n && badge) badge.remove();
       });
     });

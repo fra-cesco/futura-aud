@@ -1,4 +1,4 @@
-/* Materiale didattico: categorie, filtri, valutazioni verificate, caricamento fittizio. */
+﻿/* Materiale didattico: categorie, filtri, valutazioni verificate, caricamento fittizio. */
 window.FA.views = window.FA.views || {};
 
 FA.views.materiale = function (root) {
@@ -20,7 +20,7 @@ FA.views.materiale = function (root) {
     <div class="filters" style="grid-template-columns:repeat(2,1fr)">
       <div class="field"><label for="f-subject">Materia</label>
         <select class="select" id="f-subject"><option value="all">Tutte le materie</option>
-          ${D.SUBJECTS.map((s) => `<option>${esc(s)}</option>`).join('')}</select></div>
+          ${FA.model.allSubjects().map((s) => `<option>${esc(s)}</option>`).join('')}</select></div>
       <div class="field"><label for="f-sort">Ordina per</label>
         <select class="select" id="f-sort">
           <option value="rating">Valutazione più alta</option>
@@ -140,7 +140,7 @@ FA.views.materiale = function (root) {
         <div class="field"><label for="u-cat">Categoria</label><select class="select" id="u-cat">
           ${D.MATERIAL_CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select></div>
         <div class="field"><label for="u-subject">Materia</label><select class="select" id="u-subject">
-          ${D.SUBJECTS.map((s) => `<option>${esc(s)}</option>`).join('')}</select></div>
+          ${FA.model.allSubjects().map((s) => `<option>${esc(s)}</option>`).join('')}</select></div>
         <div class="field"><label for="u-desc">Descrizione (facoltativa)</label><textarea class="textarea" id="u-desc" maxlength="300"></textarea></div>
         <div class="field"><label for="u-file">File</label><input class="input" id="u-file" type="file" aria-describedby="u-file-hint">
           <p class="hint" id="u-file-hint">Demo: il file non viene caricato da nessuna parte.</p></div>

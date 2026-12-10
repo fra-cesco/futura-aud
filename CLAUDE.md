@@ -8,11 +8,15 @@ sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre 
 ## Stack
 - HTML, CSS e JavaScript vanilla. Nessun framework, nessuna dipendenza npm, nessun bundler.
 - Niente ES modules (non funzionano da `file://`): ogni file è uno script classico che si registra sul namespace globale `window.FA`.
-- Ordine di caricamento (in `index.html`): `data.js` → `store.js` → `ui.js` → `views/*.js` → `router.js` → `app.js`.
+- Ordine di caricamento (in `index.html`): `data.js` → `data-disamis.js` → `store.js` → `ui.js` → `views/*.js` → `router.js` → `app.js`.
 - Unica risorsa esterna consentita: il font Google (Nunito). Nessun'altra chiamata di rete.
 
 ## Struttura
-- `js/data.js` — dataset fittizi e costanti (`FA.data`).
+- `js/data.js` — dataset fittizi e costanti (`FA.data`). I contenuti demo usano materie di Economia e Management (L-18).
+- `js/data-disamis.js` — piani di studio **reali** del DISA-MIS (UNISA), a.a. 2026/27, trascritti dai PDF ufficiali
+  (`FA.data.COURSES`). Non inventare insegnamenti o CFU: aggiornare solo dai PDF su corsi.unisa.it.
+  Voce d'anno: `['Nome', CFU]` esame, `['Nome', CFU, 'x']` attività non d'esame, `{ choose, cfu, options }` gruppo a scelta.
+  Helper in `FA.model`: `path()`, `planSubjects()`, `allSubjects()`.
 - `js/store.js` — stato persistente (`FA.store`) e helper di dominio (`FA.model`).
 - `js/ui.js` — helper di interfaccia (`FA.ui`): escape, toast, modali, tab, coriandoli, punti e distintivi.
 - `js/router.js` — router basato sull'hash (`#/home`, `#/sfide/trivia`, …).
