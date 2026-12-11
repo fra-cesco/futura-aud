@@ -13,6 +13,20 @@
   let state = null;
   let persistent = true;
 
+  /** Voti di esempio: esami del 1° anno del percorso di default (lo studente demo è al 2° anno). */
+  function demoGrades() {
+    const course = D.COURSES.find((c) => c.code === D.DEFAULT_PATH.courseCode);
+    const curr = course && course.curricula.find((c) => c.id === D.DEFAULT_PATH.curriculumId);
+    if (!curr) return {};
+    const sample = [[27], [24], [30, true], [26], [28], [22], [29], [25]];
+    const out = {};
+    curr.plan[0].filter((it) => Array.isArray(it) && it[2] !== 'x').forEach((it, i) => {
+      const s = sample[i % sample.length];
+      out[it[0]] = { g: s[0], lode: !!s[1] };
+    });
+    return out;
+  }
+
   /** Stato iniziale della demo. */
   function defaults() {
     const now = Date.now();
@@ -45,6 +59,14 @@
       ratings: {},       // { materialId: stelle date dall'utente }
       posts: D.BOARD_SEED.map((p) => ({ id: p.id, type: p.type, text: p.text, createdAt: now - p.h * HOUR, mine: false })),
       chats: {},         // { threadId: [{ from:'me', text, at }] }
+      // Libretto: voti per corso { SA127: { 'Nome esame': { g: 28, lode: false } } }, esami extra e privacy
+      career: {
+        grades: { SA127: demoGrades() },
+        extras: {},             // { SA127: [{ id, name, cfu, g, lode }] } esami a scelta / fuori piano
+        visibility: 'private',  // 'private' | 'friends' | 'all'
+        hideNumbers: false,     // nasconde medie e voti sullo schermo
+        sim: { expected: 26, points: 4 }
+      },
       stats: { answered: 0, correct: 0, quizzes: 0, duels: 0, duelsWon: 0 }
     };
   }
@@ -85,6 +107,9 @@
       }
       ['department', 'degree', 'curriculum', 'studyPlan'].forEach((k) => delete state.profile[k]);
       state.profile.planChoices = state.profile.planChoices || {};
+      // Libretto: i profili salvati prima di questa funzione ricevono quello di default
+      state.career = Object.assign(defaults().career, saved.career || {});
+      state.career.sim = Object.assign({ expected: 26, points: 4 }, state.career.sim || {});
       const known = FA.model.allSubjects();
       state.profile.subjects = (state.profile.subjects || []).filter((s) => known.includes(s));
       if (!state.profile.subjects.length) state.profile.subjects = fresh.subjects.slice();
@@ -214,6 +239,72 @@
         if (picked) out.push(picked);
       }));
       return out.filter((s, i) => out.indexOf(s) === i);
+    },
+
+    /* ---------- Libretto, medie e voto di laurea ---------- */
+
+    /** Esami con voto del piano: [{ name, cfu, year, choose? }] (name null = gruppo a scelta non ancora scelto). */
+    planExams() {
+      const { course, curriculum } = FA.model.path();
+      const choices = FA.store.state.profile.planChoices || {};
+      const out = [];
+      curriculum.plan.forEach((items, y) => items.forEach((it, i) => {
+        if (Array.isArray(it)) { if (it[2] !== 'x') out.push({ name: it[0], cfu: it[1], year: y + 1 }); return; }
+        const picked = choices[FA.model.choiceKey(course, curriculum, y + 1, i)];
+        out.push({ name: picked || null, choose: it.choose, cfu: it.cfu, year: y + 1 });
+      }));
+      return out;
+    },
+
+    /** Voti ed esami extra del corso attuale (crea le strutture se mancano). */
+    careerFor() {
+      const c = FA.store.state.career;
+      const code = FA.model.path().course.code;
+      c.grades[code] = c.grades[code] || {};
+      c.extras[code] = c.extras[code] || [];
+      return { grades: c.grades[code], extras: c.extras[code] };
+    },
+
+    /**
+     * Medie del libretto. La lode vale 30 nelle medie.
+     * Punteggio di partenza in centodecimi = media ponderata × 11 / 3 (regola generale UNISA).
+     * expected: voto ipotetico negli esami mancanti (per la proiezione).
+     */
+    careerStats(expected) {
+      const { grades, extras } = FA.model.careerFor();
+      const plan = FA.model.planExams();
+      const done = [];
+      const missing = [];
+      plan.forEach((e) => {
+        const v = e.name && grades[e.name];
+        if (v && v.g) done.push({ cfu: e.cfu, g: v.g, lode: v.lode }); else missing.push(e);
+      });
+      extras.forEach((x) => done.push({ cfu: x.cfu, g: x.g, lode: x.lode }));
+      const sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
+      const cfuDone = sum(done, (x) => x.cfu);
+      const cfuMissing = sum(missing, (x) => x.cfu);
+      const arith = done.length ? sum(done, (x) => x.g) / done.length : null;
+      const weighted = cfuDone ? sum(done, (x) => x.g * x.cfu) / cfuDone : null;
+      const exp = expected || 0;
+      const projected = cfuDone + cfuMissing
+        ? (sum(done, (x) => x.g * x.cfu) + exp * cfuMissing) / (cfuDone + cfuMissing) : null;
+      return {
+        exams: done.length, examsTotal: plan.length + extras.length, lodi: done.filter((x) => x.lode).length,
+        cfuDone, cfuMissing, arith, weighted,
+        base: weighted != null ? weighted * 11 / 3 : null,
+        projected, projectedBase: projected != null ? projected * 11 / 3 : null
+      };
+    },
+
+    /**
+     * Voto di laurea simulato: punteggio di partenza arrotondato all'intero più vicino (≥ 0,5 per eccesso)
+     * + punti della commissione; il voto massimo è 110, la lode è a giudizio della commissione.
+     */
+    graduationGrade(base, points) {
+      if (base == null) return null;
+      const start = Math.round(base);
+      const sum = start + (points || 0);
+      return { start, sum, final: Math.min(110, sum), lodePossible: sum >= 110, toMax: Math.max(0, 110 - start) };
     },
 
     /** Materie per filtri e selettori: quelle del piano + quelle dei contenuti demo. */

@@ -28,12 +28,15 @@ FA.views.profilo = function (root) {
             <span class="badge ${role.color}" title="${esc(role.desc)}">${role.icon} ${esc(role.label)}</span>
             <span class="badge badge-yellow">Livello ${lv.level} · ${s.points} punti</span>
             ${discounts.length ? '<span class="badge badge-success">🏷️ Sconto applicabile</span>' : ''}
+            <span id="grades-head">${FA.libretto.headBadge()}</span>
             <p class="small" id="path-summary" style="margin:8px 0 0">${pathSummary()}</p>
           </div>
         </div>
       </section>
 
       <section class="card" id="path-card" aria-labelledby="path-title"></section>
+
+      <section class="card" id="grades-card" aria-labelledby="grades-title"></section>
 
       <form class="card" id="profile-form" novalidate aria-labelledby="pf-title">
         <h2 id="pf-title">Dati personali</h2>
@@ -165,6 +168,8 @@ FA.views.profilo = function (root) {
 
     bindPath();
     root.querySelector('#path-summary').innerHTML = pathSummary();
+    // Il libretto dipende da corso, curriculum e insegnamenti scelti: si ridisegna con il piano
+    FA.libretto.render(root.querySelector('#grades-card'));
     if (focusId) { const el = root.querySelector('#' + focusId); if (el) el.focus(); }
   }
 

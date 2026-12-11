@@ -33,7 +33,7 @@ Con un dominio diverso compare un messaggio d'errore.
 | Eventi | *In campus* ed *Extra UNI* con categorie e pulsante "Partecipo" |
 | Community | Chat private/di gruppo/eventi, bacheca anonima (permanente, temporanea 24 h, istantanea), social |
 | Sfide | Trivia, Vero/Falso, Risposta multipla (3–5 opzioni), Flashcards, classifica amici, tornei per materia, duelli |
-| Profilo | Dati personali, **percorso di studi DISA-MIS** (corso, curriculum, anno, piano completo), ruolo con badge, spunte per gli sconti, distintivi, logout, **Reset dati demo** |
+| Profilo | Dati personali, **percorso di studi DISA-MIS** (corso, curriculum, anno, piano completo), **libretto con medie e simulazione del voto di laurea**, ruolo con badge, spunte per gli sconti, distintivi, logout, **Reset dati demo** |
 | Piani e prezzi | Dal Profilo: Free, Mensile, Semestrale (-15%), Annuale (-35%) con sconto calcolato dalle spunte |
 
 ## Piani di studio DISA-MIS (dati reali)
@@ -52,6 +52,17 @@ DISA-MIS dell'Università degli Studi di Salerno, a.a. **2026/2027**:
 - Le **materie preferite** si scelgono tra gli esami del proprio piano e guidano i consigli in Home; i filtri di Materiale e Gruppi propongono per prime le materie del piano.
 - Fonte: i PDF "Piano degli studi a.a. 2026/2027" su [corsi.unisa.it](https://www.disa.unisa.it/didattica/offerta-formativa), trascritti in `js/data-disamis.js`. Per ogni curriculum la somma dei CFU torna (180 triennali, 120 magistrali).
 - Non sono inclusi i corsi "ad esaurimento". Quando esce il piano del nuovo anno accademico, va aggiornato `js/data-disamis.js`.
+
+## Libretto, medie e voto di laurea
+Nel Profilo, alla voce **Libretto e media**:
+- Per ogni esame del piano scelto si inserisce il voto (18–30 o 30 e lode); si possono aggiungere esami a scelta o fuori piano con nome, CFU e voto.
+- L'app calcola **media semplice**, **media ponderata** sui CFU (la lode vale 30), **punteggio di partenza** in centodecimi, CFU ed esami con voto, lodi.
+- **Simulazione del voto di laurea**: voto previsto negli esami mancanti + punti della commissione (0–11).
+  Partenza = media ponderata × 11 ÷ 3 arrotondata all'intero più vicino (regola generale UNISA); voto = partenza + punti, massimo 110, lode a giudizio della commissione.
+  ⚠️ I punti che la commissione può dare e i requisiti per la lode dipendono dal regolamento del corso DISA-MIS: non sono stati trovati pubblicati, vanno verificati con la segreteria didattica.
+- **Privacy**: chi può vedere voti e medie (*Solo io* — predefinito —, *I miei amici*, *Tutti gli studenti*). Gli altri vedono al massimo media ponderata e numero di esami, mai i singoli voti; c'è un'anteprima di "cosa vedono gli altri".
+  L'opzione *Nascondi voti e medie* copre i numeri sullo schermo (utile in pubblico), con un pulsante *Mostra* temporaneo.
+  Nel prototipo i voti restano solo nel `localStorage` del dispositivo.
 
 ## Aule libere (dati reali UNISA)
 La disponibilità delle aule nella sezione Gruppi viene dalla pagina pubblica
@@ -97,6 +108,7 @@ dell'Agenda Web UNISA (EasyCourse).
 - **Percentuali degli sconti** per studenti in corso, ISEE < €35.000 e CFU.
 - **Regola CFU da verificare**: nella pagina di specifica compare come "CFU >3/7 tot disponibili".
   Nel prototipo è interpretata come "ha acquisito più di 3/7 dei CFU previsti", ma va confermata con l'associazione.
+- **Punti della commissione di laurea e regole per la lode** dei corsi DISA-MIS: nel simulatore sono impostati dall'utente (0–11).
 - **Dominio istituzionale reale**: sostituire `ISTITUTIONAL_DOMAIN` in `js/data.js` (oggi `studenti.esempio.it`).
 - Funzioni incluse nei piani a pagamento.
 

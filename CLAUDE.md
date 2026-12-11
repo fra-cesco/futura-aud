@@ -23,6 +23,11 @@ sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre 
   (Pages con sorgente "GitHub Actions"). Non salvare mai nomi/e-mail di docenti o prenotanti.
   Helper in `FA.model`: `isLive()`, `rooms()`, `room(id)`, `buildings()`, `roomStatus(id, data, ora, durata)`.
   Senza dati validi l'app usa `D.ROOMS` con disponibilità simulata.
+- `js/views/libretto.js` — sezione "Libretto e media" del Profilo (`FA.libretto.render(container)`): voti, medie,
+  simulazione del voto di laurea, privacy. Stato in `state.career` (voti per codice corso, esami extra,
+  `visibility` 'private' | 'friends' | 'all', `hideNumbers`, `sim`). Calcoli in `FA.model.careerStats()` e
+  `graduationGrade()`. Privacy: di default privato; agli altri si mostrano al massimo media ponderata e n. esami,
+  mai i singoli voti. Non inventare i punti della commissione: restano impostati dall'utente.
 - `js/store.js` — stato persistente (`FA.store`) e helper di dominio (`FA.model`).
 - `js/ui.js` — helper di interfaccia (`FA.ui`): escape, toast, modali, tab, coriandoli, punti e distintivi.
 - `js/router.js` — router basato sull'hash (`#/home`, `#/sfide/trivia`, …).
@@ -48,3 +53,4 @@ sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre 
 - Prezzi dei piani: segnaposto visibile `€X`.
 - Percentuali degli sconti per studenti in corso / ISEE / CFU.
 - Regola CFU "più di 3/7 dei CFU previsti": da verificare con l'associazione.
+- Punti della commissione di laurea e requisiti per la lode dei corsi DISA-MIS (non pubblicati sui siti dei corsi).
