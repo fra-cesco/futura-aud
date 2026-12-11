@@ -28,6 +28,7 @@ sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre 
   `visibility` 'private' | 'friends' | 'all', `hideNumbers`, `sim`). Gli esami a scelta libera stanno in
   `state.profile.electives[choiceKey]`. Voci del libretto da `FA.model.planExams()` (kind: exam / choose / slot / pass);
   attività 'x' classificate da `activityKind()` (Scelta libera → slot, Prova finale → esclusa, il resto → idoneità).
+  Le idoneità con voto (`grades`) contano nelle medie come gli esami; "superata senza voto" (`passed`) dà solo CFU.
   Calcoli in `FA.model.careerStats()` e `graduationGrade()`. Privacy: di default privato; agli altri si mostrano al massimo media ponderata e n. esami,
   mai i singoli voti. Non inventare i punti della commissione: restano impostati dall'utente.
 - `js/store.js` — stato persistente (`FA.store`) e helper di dominio (`FA.model`).

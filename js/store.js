@@ -338,12 +338,20 @@
           if (v && v.g) done.push({ cfu: e.cfu, g: v.g, lode: v.lode }); else missing.push(e);
         } else if (e.kind === 'choose') { graded++; missing.push(e); }
         else if (e.kind === 'slot' && e.cfu > e.filled) missing.push({ cfu: e.cfu - e.filled }); // CFU a scelta ancora da inserire
+        else if (e.kind === 'pass') {
+          // idoneità: con voto entra in medie e simulazione come un esame; "superata senza voto" dà solo i CFU
+          graded++;
+          const v = grades[e.name];
+          if (v && v.g) done.push({ cfu: e.cfu, g: v.g, lode: v.lode });
+          else if (!passed[e.name]) missing.push(e);
+        }
       });
       const passes = plan.filter((e) => e.kind === 'pass');
+      const hasGrade = (p) => !!(grades[p.name] && grades[p.name].g);
       const sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
       const cfuDone = sum(done, (x) => x.cfu);
       const cfuMissing = sum(missing, (x) => x.cfu);
-      const cfuPassed = sum(passes.filter((p) => passed[p.name]), (x) => x.cfu);
+      const cfuPassed = sum(passes.filter((p) => passed[p.name] && !hasGrade(p)), (x) => x.cfu);
       const cfuTotal = curriculum.plan.reduce((n, items) => n + items.reduce((m, it) => m + (Array.isArray(it) ? it[1] : it.cfu), 0), 0);
       const arith = done.length ? sum(done, (x) => x.g) / done.length : null;
       const weighted = cfuDone ? sum(done, (x) => x.g * x.cfu) / cfuDone : null;
@@ -352,7 +360,7 @@
         ? (sum(done, (x) => x.g * x.cfu) + exp * cfuMissing) / (cfuDone + cfuMissing) : null;
       return {
         exams: done.length, examsTotal: graded, lodi: done.filter((x) => x.lode).length,
-        passes: passes.filter((p) => passed[p.name]).length, passesTotal: passes.length,
+        passes: passes.filter((p) => passed[p.name] || hasGrade(p)).length, passesTotal: passes.length,
         cfuDone, cfuMissing, cfuPassed, cfuEarned: cfuDone + cfuPassed, cfuTotal, arith, weighted,
         base: weighted != null ? weighted * 11 / 3 : null,
         projected, projectedBase: projected != null ? projected * 11 / 3 : null

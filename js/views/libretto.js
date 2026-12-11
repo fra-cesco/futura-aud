@@ -17,9 +17,11 @@ FA.libretto = (function () {
   const hidden = () => career().hideNumbers && !revealed;
   const num = (text) => (hidden() ? '<span class="masked" aria-label="nascosto">••</span>' : text);
 
-  const gradeOptions = (v) => {
-    const cur = v && v.g ? (v.lode ? '30L' : String(v.g)) : '';
+  /** withPass: per le idoneità c'è anche "Superata senza voto" (valore 'P'). */
+  const gradeOptions = (v, withPass, isPassed) => {
+    const cur = v && v.g ? (v.lode ? '30L' : String(v.g)) : isPassed ? 'P' : '';
     const opts = ['<option value="">—</option>'];
+    if (withPass) opts.push(`<option value="P" ${cur === 'P' ? 'selected' : ''}>Superata senza voto</option>`);
     for (let g = 18; g <= 30; g++) opts.push(`<option value="${g}" ${cur === String(g) ? 'selected' : ''}>${g}</option>`);
     opts.push(`<option value="30L" ${cur === '30L' ? 'selected' : ''}>30 e lode</option>`);
     return opts.join('');
@@ -50,7 +52,7 @@ FA.libretto = (function () {
       if (e.kind === 'pass') return `
         <li class="plan-row grade-row">
           <span>${esc(e.name)} <span class="badge">${e.cfu} CFU</span> <span class="xsmall muted">idoneità</span></span>
-          <label class="check pass-check"><input type="checkbox" data-pass="${esc(e.name)}" ${passed[e.name] ? 'checked' : ''}>Superata</label>
+          <select class="select grade-select" data-exam="${esc(e.name)}" aria-label="Esito di ${esc(e.name)}">${gradeOptions(grades[e.name], true, passed[e.name])}</select>
         </li>`;
       if (e.kind === 'slot') return e.filled >= e.cfu ? '' : `
         <li class="plan-row is-activity"><span>Scelta libera: mancano ${e.cfu - e.filled} CFU di esami a scelta<br>
@@ -84,8 +86,8 @@ FA.libretto = (function () {
       <div class="stat-row grades-stats" id="grades-stats" aria-live="polite"></div>
 
       <h3>Esami e idoneità</h3>
-      <p class="hint">Scegli il voto dal menu, o spunta “Superata” per le idoneità: si salva da solo.
-        La lode conta come 30; le idoneità danno CFU ma non entrano nelle medie.
+      <p class="hint">Scegli il voto dal menu: si salva da solo. La lode conta come 30.
+        Le idoneità con voto entrano nelle medie e nella simulazione come gli esami; con “Superata senza voto” contano solo i CFU.
         Gli esami a scelta libera si aggiungono nel piano di studi qui sopra.</p>
       ${Object.keys(byYear).map((y) => `
         <details class="plan-year" ${Number(y) <= year ? 'open' : ''}>
@@ -125,16 +127,15 @@ FA.libretto = (function () {
       <div class="stat"><strong>${num(fmt(st.weighted, 2))}</strong><span class="small">media ponderata</span></div>
       <div class="stat"><strong>${num(st.base == null ? '—' : Math.round(st.base))}</strong><span class="small">partenza /110</span></div>
       <div class="stat"><strong>${num(st.cfuEarned + '/' + st.cfuTotal)}</strong><span class="small">CFU acquisiti</span></div>
-      <div class="stat"><strong>${num(st.exams + '/' + st.examsTotal)}</strong><span class="small">esami con voto</span></div>
-      <div class="stat"><strong>${num(st.passes + '/' + st.passesTotal)}</strong><span class="small">idoneità</span></div>
+      <div class="stat"><strong>${num(st.exams + '/' + st.examsTotal)}</strong><span class="small">esami e idoneità con voto</span></div>
+      <div class="stat"><strong>${num(st.passes + '/' + st.passesTotal)}</strong><span class="small">idoneità superate</span></div>
       <div class="stat"><strong>${num(st.lodi)}</strong><span class="small">lodi</span></div>`;
 
     container.querySelectorAll('[data-year-count]').forEach((el) => {
       const box = el.closest('details');
       const sel = [...box.querySelectorAll('.grade-select')];
-      const chk = [...box.querySelectorAll('[data-pass]')];
-      const done = sel.filter((s) => s.value).length + chk.filter((c) => c.checked).length;
-      el.textContent = `${done}/${sel.length + chk.length} completati`;
+      const done = sel.filter((s) => s.value).length;
+      el.textContent = `${done}/${sel.length} completati`;
     });
     container.querySelectorAll('.grade-select').forEach((s) => {
       s.classList.toggle('masked-select', hidden() && !!grades[s.dataset.exam]);
@@ -166,12 +167,15 @@ FA.libretto = (function () {
     const save = (fn) => { FA.store.update((s) => fn(s.career)); update(container); };
 
     container.querySelectorAll('.grade-select').forEach((sel) => sel.addEventListener('change', () => {
-      const v = parseGrade(sel.value);
+      const isPass = sel.value === 'P'; // idoneità superata senza voto
+      const v = isPass ? null : parseGrade(sel.value);
       FA.model.careerFor(); // crea le strutture del corso se mancano
       save(() => {
-        const { grades } = FA.model.careerFor();
+        const { grades, passed } = FA.model.careerFor();
         if (v) grades[sel.dataset.exam] = v; else delete grades[sel.dataset.exam];
+        if (isPass) passed[sel.dataset.exam] = true; else delete passed[sel.dataset.exam];
       });
+      if (isPass) FA.ui.toast('Idoneità superata ✅', 'success');
       if (v) FA.ui.awardOnce('grade:' + FA.model.path().course.code + ':' + sel.dataset.exam, 2, { silent: true });
     }));
 
@@ -201,14 +205,6 @@ FA.libretto = (function () {
     });
     bindRange('sim-expected', 'expected');
     bindRange('sim-points', 'points');
-
-    container.querySelectorAll('[data-pass]').forEach((cb) => cb.addEventListener('change', () => {
-      save(() => {
-        const { passed } = FA.model.careerFor();
-        if (cb.checked) passed[cb.dataset.pass] = true; else delete passed[cb.dataset.pass];
-      });
-      if (cb.checked) FA.ui.toast('Idoneità superata ✅', 'success');
-    }));
   }
 
   /** Riassunto per la testata del profilo (rispetta la privacy sullo schermo). */
