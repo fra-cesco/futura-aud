@@ -114,6 +114,13 @@ dell'Agenda Web UNISA (EasyCourse).
 - **Dominio istituzionale reale**: sostituire `ISTITUTIONAL_DOMAIN` in `js/data.js` (oggi `studenti.esempio.it`).
 - Funzioni incluse nei piani a pagamento.
 
+## Prima del lancio ufficiale ✅
+- **Sfide e Gruppi senza nulla di preinserito**: nella versione ufficiale non devono comparire i contenuti demo
+  (gruppi studio di esempio, amici, classifica, tornei, duelli, attività degli amici). Si parte da liste vuote,
+  con i messaggi di stato vuoto. Nel prototipo restano solo per la demo (`D.GROUPS`, `D.FRIENDS`,
+  `D.TOURNAMENTS`, `D.FRIEND_ACTIVITY` in `js/data.js`).
+- Nuova **brand identity**.
+
 ## Struttura
 ```
 futura-aud/

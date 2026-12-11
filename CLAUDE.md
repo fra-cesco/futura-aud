@@ -55,6 +55,11 @@ sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre 
 - Dominio istituzionale per l'accesso: **`ISTITUTIONAL_DOMAIN = 'studenti.esempio.it'`** in `js/data.js` (segnaposto, da sostituire col dominio reale).
 - Tutte le letture/scritture di localStorage sono in `try/catch`: senza storage l'app funziona lo stesso, senza persistenza.
 
+## Versione ufficiale (decisione dell'utente)
+- Al lancio ufficiale **Sfide e Gruppi partono vuoti**: niente gruppi di esempio, amici, classifica, tornei, duelli
+  o attività degli amici preinseriti (`D.GROUPS`, `D.FRIENDS`, `D.TOURNAMENTS`, `D.FRIEND_ACTIVITY` sono solo demo).
+  Ogni lista deve avere il suo stato vuoto.
+
 ## Da definire (non inventare)
 - Prezzi dei piani: segnaposto visibile `€X`.
 - Percentuali degli sconti per studenti in corso / ISEE / CFU.
