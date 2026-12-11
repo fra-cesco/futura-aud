@@ -25,7 +25,6 @@ FA.libretto = (function () {
     return opts.join('');
   };
   const parseGrade = (val) => (!val ? null : val === '30L' ? { g: 30, lode: true } : { g: Number(val), lode: false });
-  const gradeText = (v) => (v.lode ? '30L' : String(v.g));
 
   /** Cosa vedono gli altri, in base alla visibilità scelta. */
   function publicPreview(st) {
@@ -36,11 +35,29 @@ FA.libretto = (function () {
 
   function render(container) {
     const c = career();
-    const { grades, extras } = FA.model.careerFor();
+    const { grades, passed } = FA.model.careerFor();
     const { year } = FA.model.path();
     const exams = FA.model.planExams();
     const byYear = {};
-    exams.forEach((e, i) => { (byYear[e.year] = byYear[e.year] || []).push(Object.assign({ idx: i }, e)); });
+    exams.forEach((e) => { (byYear[e.year] = byYear[e.year] || []).push(e); });
+
+    const rowHtml = (e) => {
+      if (e.kind === 'exam') return `
+        <li class="plan-row grade-row">
+          <span>${esc(e.name)} <span class="badge badge-teal">${e.cfu} CFU</span>${e.elective ? ' <span class="badge badge-orange">a scelta</span>' : ''}</span>
+          <select class="select grade-select" data-exam="${esc(e.name)}" aria-label="Voto di ${esc(e.name)}">${gradeOptions(grades[e.name])}</select>
+        </li>`;
+      if (e.kind === 'pass') return `
+        <li class="plan-row grade-row">
+          <span>${esc(e.name)} <span class="badge">${e.cfu} CFU</span> <span class="xsmall muted">idoneità</span></span>
+          <label class="check pass-check"><input type="checkbox" data-pass="${esc(e.name)}" ${passed[e.name] ? 'checked' : ''}>Superata</label>
+        </li>`;
+      if (e.kind === 'slot') return e.filled >= e.cfu ? '' : `
+        <li class="plan-row is-activity"><span>Scelta libera: mancano ${e.cfu - e.filled} CFU di esami a scelta<br>
+          <span class="xsmall">Inseriscili nel piano di studi qui sopra, alla voce “Scelta libera”.</span></span></li>`;
+      return `
+        <li class="plan-row is-activity"><span>${esc(e.choose)} · ${e.cfu} CFU<br><span class="xsmall">Scegli l'insegnamento nel piano di studi qui sopra per inserire il voto.</span></span></li>`;
+    };
 
     container.innerHTML = `
       <div class="card-title"><h2 id="grades-title">Libretto e media</h2>
@@ -66,33 +83,15 @@ FA.libretto = (function () {
       </div>
       <div class="stat-row grades-stats" id="grades-stats" aria-live="polite"></div>
 
-      <h3>Esami del piano</h3>
-      <p class="hint">Scegli il voto dal menu: si salva da solo. La lode conta come 30 nelle medie.</p>
+      <h3>Esami e idoneità</h3>
+      <p class="hint">Scegli il voto dal menu, o spunta “Superata” per le idoneità: si salva da solo.
+        La lode conta come 30; le idoneità danno CFU ma non entrano nelle medie.
+        Gli esami a scelta libera si aggiungono nel piano di studi qui sopra.</p>
       ${Object.keys(byYear).map((y) => `
         <details class="plan-year" ${Number(y) <= year ? 'open' : ''}>
           <summary><strong>${y}° anno</strong> <span class="badge" data-year-count="${y}"></span></summary>
-          <ul class="plan-list">${byYear[y].map((e) => e.name ? `
-            <li class="plan-row grade-row">
-              <span>${esc(e.name)} <span class="badge badge-teal">${e.cfu} CFU</span></span>
-              <select class="select grade-select" data-exam="${esc(e.name)}" aria-label="Voto di ${esc(e.name)}">${gradeOptions(grades[e.name])}</select>
-            </li>` : `
-            <li class="plan-row is-activity"><span>${esc(e.choose)} · ${e.cfu} CFU<br><span class="xsmall">Scegli l'insegnamento nel piano di studi qui sopra per inserire il voto.</span></span></li>`).join('')}
-          </ul>
+          <ul class="plan-list">${byYear[y].map(rowHtml).join('')}</ul>
         </details>`).join('')}
-
-      <h3>Altri esami <span class="hint">· a scelta libera o fuori piano</span></h3>
-      <ul class="plan-list" id="extra-list">${extras.map((x) => `
-        <li class="plan-row"><span>${esc(x.name)} <span class="badge badge-teal">${x.cfu} CFU</span></span>
-          <span class="row" style="gap:8px"><strong>${num(gradeText(x))}</strong>
-          <button type="button" class="btn btn-sm btn-ghost" data-del-extra="${esc(x.id)}" aria-label="Elimina ${esc(x.name)}">🗑️</button></span></li>`).join('')
-        || '<li class="muted small" style="padding:8px 0">Nessun esame aggiunto.</li>'}</ul>
-      <form id="extra-form" class="form-grid extra-form" novalidate>
-        <div class="field span-2"><label for="x-name">Nome dell'esame</label><input class="input" id="x-name" maxlength="80" placeholder="Es. Diritto dell'Unione europea"></div>
-        <div class="field"><label for="x-cfu">CFU</label><input class="input" id="x-cfu" type="number" min="1" max="30" value="6"></div>
-        <div class="field"><label for="x-grade">Voto</label><select class="select" id="x-grade">${gradeOptions(null)}</select></div>
-        <p class="error span-2" id="x-err" role="alert"></p>
-        <div class="span-2"><button class="btn btn-sm btn-primary" type="submit">Aggiungi esame</button></div>
-      </form>
 
       <h3>Simula il voto di laurea</h3>
       <div class="sim-box">
@@ -125,14 +124,17 @@ FA.libretto = (function () {
       <div class="stat"><strong>${num(fmt(st.arith, 2))}</strong><span class="small">media semplice</span></div>
       <div class="stat"><strong>${num(fmt(st.weighted, 2))}</strong><span class="small">media ponderata</span></div>
       <div class="stat"><strong>${num(st.base == null ? '—' : Math.round(st.base))}</strong><span class="small">partenza /110</span></div>
-      <div class="stat"><strong>${num(st.cfuDone)}</strong><span class="small">CFU con voto</span></div>
-      <div class="stat"><strong>${num(st.exams + '/' + st.examsTotal)}</strong><span class="small">esami</span></div>
+      <div class="stat"><strong>${num(st.cfuEarned + '/' + st.cfuTotal)}</strong><span class="small">CFU acquisiti</span></div>
+      <div class="stat"><strong>${num(st.exams + '/' + st.examsTotal)}</strong><span class="small">esami con voto</span></div>
+      <div class="stat"><strong>${num(st.passes + '/' + st.passesTotal)}</strong><span class="small">idoneità</span></div>
       <div class="stat"><strong>${num(st.lodi)}</strong><span class="small">lodi</span></div>`;
 
     container.querySelectorAll('[data-year-count]').forEach((el) => {
-      const list = el.closest('details').querySelectorAll('.grade-select');
-      const done = [...list].filter((s) => s.value).length;
-      el.textContent = `${done}/${list.length} con voto`;
+      const box = el.closest('details');
+      const sel = [...box.querySelectorAll('.grade-select')];
+      const chk = [...box.querySelectorAll('[data-pass]')];
+      const done = sel.filter((s) => s.value).length + chk.filter((c) => c.checked).length;
+      el.textContent = `${done}/${sel.length + chk.length} completati`;
     });
     container.querySelectorAll('.grade-select').forEach((s) => {
       s.classList.toggle('masked-select', hidden() && !!grades[s.dataset.exam]);
@@ -186,12 +188,11 @@ FA.libretto = (function () {
       save((c) => { c.hideNumbers = e.target.checked; });
       const btn = container.querySelector('#grades-reveal');
       btn.hidden = !e.target.checked; btn.textContent = '👁 Mostra';
-      rerenderExtras(container);
     });
     container.querySelector('#grades-reveal').addEventListener('click', (e) => {
       revealed = !revealed;
       e.target.textContent = revealed ? '🙈 Nascondi' : '👁 Mostra';
-      update(container); rerenderExtras(container);
+      update(container);
     });
 
     const bindRange = (id, key) => container.querySelector('#' + id).addEventListener('input', (e) => {
@@ -201,40 +202,13 @@ FA.libretto = (function () {
     bindRange('sim-expected', 'expected');
     bindRange('sim-points', 'points');
 
-    container.querySelector('#extra-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = container.querySelector('#x-name').value.trim();
-      const cfu = parseInt(container.querySelector('#x-cfu').value, 10);
-      const v = parseGrade(container.querySelector('#x-grade').value);
-      const err = container.querySelector('#x-err');
-      let msg = '';
-      if (!name) msg = 'Scrivi il nome dell\'esame.';
-      else if (!(cfu >= 1 && cfu <= 30)) msg = 'I CFU devono essere tra 1 e 30.';
-      else if (!v) msg = 'Scegli il voto.';
-      if (msg) { err.textContent = msg; return; }
-      FA.store.update(() => { FA.model.careerFor().extras.push({ id: 'x' + Date.now(), name, cfu, g: v.g, lode: v.lode }); });
-      FA.ui.toast('Esame aggiunto al libretto ✅', 'success');
-      render(container);
-      container.querySelector('#x-name').focus();
-    });
-    container.querySelector('#extra-list').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-del-extra]');
-      if (!btn) return;
-      FA.store.update(() => {
-        const list = FA.model.careerFor().extras;
-        list.splice(list.findIndex((x) => x.id === btn.dataset.delExtra), 1);
+    container.querySelectorAll('[data-pass]').forEach((cb) => cb.addEventListener('change', () => {
+      save(() => {
+        const { passed } = FA.model.careerFor();
+        if (cb.checked) passed[cb.dataset.pass] = true; else delete passed[cb.dataset.pass];
       });
-      FA.ui.toast('Esame eliminato');
-      render(container);
-      container.querySelector('#x-name').focus();
-    });
-  }
-
-  function rerenderExtras(container) {
-    container.querySelectorAll('#extra-list strong').forEach((el, i) => {
-      const x = FA.model.careerFor().extras[i];
-      if (x) el.innerHTML = num(gradeText(x));
-    });
+      if (cb.checked) FA.ui.toast('Idoneità superata ✅', 'success');
+    }));
   }
 
   /** Riassunto per la testata del profilo (rispetta la privacy sullo schermo). */

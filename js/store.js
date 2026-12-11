@@ -45,6 +45,7 @@
         curriculumId: D.DEFAULT_PATH.curriculumId,
         year: D.DEFAULT_PATH.year,
         planChoices: {}, // { "SA125|geopolitica|1|5": "Lingua e linguistica inglese I" }
+        electives: {},   // esami inseriti nelle scelte libere: { "SA127|management|2|7": [{ id, name, cfu }] }
         role: 'studente',
         discounts: { inCorso: true, isee: false, cfu: false }
       },
@@ -62,13 +63,40 @@
       // Libretto: voti per corso { SA127: { 'Nome esame': { g: 28, lode: false } } }, esami extra e privacy
       career: {
         grades: { SA127: demoGrades() },
-        extras: {},             // { SA127: [{ id, name, cfu, g, lode }] } esami a scelta / fuori piano
+        passed: {},             // idoneità superate: { SA127: { 'Prova di lingua inglese': true } }
         visibility: 'private',  // 'private' | 'friends' | 'all'
         hideNumbers: false,     // nasconde medie e voti sullo schermo
         sim: { expected: 26, points: 4 }
       },
       stats: { answered: 0, correct: 0, quizzes: 0, duels: 0, duelsWon: 0 }
     };
+  }
+
+  /**
+   * La prima versione del libretto aveva una lista "Altri esami" per corso (career.extras):
+   * quegli esami passano nella prima scelta libera del piano attuale, con il loro voto.
+   */
+  function migrateExtras(st) {
+    const extras = st.career.extras;
+    delete st.career.extras;
+    if (!extras) return;
+    const p = st.profile;
+    Object.keys(extras).forEach((code) => {
+      const list = extras[code] || [];
+      if (!list.length) return;
+      const course = D.COURSES.find((c) => c.code === code);
+      const curr = course && (course.curricula.find((c) => c.id === p.curriculumId && code === p.courseCode) || course.curricula[0]);
+      if (!curr) return;
+      let key = null;
+      curr.plan.some((items, y) => items.some((it, i) => {
+        if (Array.isArray(it) && it[2] === 'x' && /^scelta libera/i.test(it[0])) { key = [code, curr.id, y + 1, i].join('|'); return true; }
+        return false;
+      }));
+      if (!key) return;
+      st.career.grades[code] = st.career.grades[code] || {};
+      p.electives[key] = (p.electives[key] || []).concat(list.map((x) => ({ id: x.id, name: x.name, cfu: x.cfu })));
+      list.forEach((x) => { if (x.g) st.career.grades[code][x.name] = { g: x.g, lode: !!x.lode }; });
+    });
   }
 
   function read() {
@@ -110,6 +138,9 @@
       // Libretto: i profili salvati prima di questa funzione ricevono quello di default
       state.career = Object.assign(defaults().career, saved.career || {});
       state.career.sim = Object.assign({ expected: 26, points: 4 }, state.career.sim || {});
+      state.career.passed = state.career.passed || {};
+      state.profile.electives = state.profile.electives || {};
+      migrateExtras(state);
       const known = FA.model.allSubjects();
       state.profile.subjects = (state.profile.subjects || []).filter((s) => known.includes(s));
       if (!state.profile.subjects.length) state.profile.subjects = fresh.subjects.slice();
@@ -228,30 +259,52 @@
     /** Chiave di un gruppo a scelta nel piano (per salvare l'opzione scelta). */
     choiceKey(course, curriculum, year, index) { return [course.code, curriculum.id, year, index].join('|'); },
 
-    /** Esami (non attività) del piano del profilo, in ordine di anno; include le opzioni scelte. */
+    /** Esami con voto del piano (incluse opzioni scelte ed esami a scelta libera), in ordine di anno. */
     planSubjects() {
-      const { course, curriculum } = FA.model.path();
-      const choices = FA.store.state.profile.planChoices || {};
-      const out = [];
-      curriculum.plan.forEach((items, y) => items.forEach((it, i) => {
-        if (Array.isArray(it)) { if (it[2] !== 'x') out.push(it[0]); return; }
-        const picked = choices[FA.model.choiceKey(course, curriculum, y + 1, i)];
-        if (picked) out.push(picked);
-      }));
+      const out = FA.model.planExams().filter((e) => e.kind === 'exam').map((e) => e.name);
       return out.filter((s, i) => out.indexOf(s) === i);
     },
 
     /* ---------- Libretto, medie e voto di laurea ---------- */
 
-    /** Esami con voto del piano: [{ name, cfu, year, choose? }] (name null = gruppo a scelta non ancora scelto). */
+    /** Tipo di un'attività senza voto del piano: 'slot' (scelta libera), 'final' (prova finale) o 'pass' (idoneità). */
+    activityKind(name) {
+      if (/^scelta libera/i.test(name)) return 'slot';
+      if (/^prova finale/i.test(name)) return 'final';
+      return 'pass';
+    },
+
+    /** Esami scelti dallo studente per uno spazio "Scelta libera": [{ id, name, cfu }]. */
+    slotExams(key) { return (FA.store.state.profile.electives || {})[key] || []; },
+
+    /**
+     * Voci del libretto, in ordine di piano:
+     *  { kind: 'exam', name, cfu, year, elective? }  esame con voto (anche quelli inseriti nelle scelte libere)
+     *  { kind: 'choose', choose, cfu, year }         gruppo a scelta non ancora deciso
+     *  { kind: 'slot', key, cfu, filled, year }      spazio di scelta libera (filled = CFU già inseriti)
+     *  { kind: 'pass', name, cfu, year }             idoneità (superata / non superata)
+     */
     planExams() {
       const { course, curriculum } = FA.model.path();
       const choices = FA.store.state.profile.planChoices || {};
       const out = [];
       curriculum.plan.forEach((items, y) => items.forEach((it, i) => {
-        if (Array.isArray(it)) { if (it[2] !== 'x') out.push({ name: it[0], cfu: it[1], year: y + 1 }); return; }
-        const picked = choices[FA.model.choiceKey(course, curriculum, y + 1, i)];
-        out.push({ name: picked || null, choose: it.choose, cfu: it.cfu, year: y + 1 });
+        const year = y + 1;
+        const key = FA.model.choiceKey(course, curriculum, year, i);
+        if (!Array.isArray(it)) {
+          const picked = choices[key];
+          out.push(picked ? { kind: 'exam', name: picked, cfu: it.cfu, year } : { kind: 'choose', choose: it.choose, cfu: it.cfu, year });
+        } else if (it[2] !== 'x') {
+          out.push({ kind: 'exam', name: it[0], cfu: it[1], year });
+        } else {
+          const kind = FA.model.activityKind(it[0]);
+          if (kind === 'pass') out.push({ kind, name: it[0], cfu: it[1], year });
+          if (kind === 'slot') {
+            const chosen = FA.model.slotExams(key);
+            chosen.forEach((x) => out.push({ kind: 'exam', name: x.name, cfu: x.cfu, year, elective: true }));
+            out.push({ kind: 'slot', key, cfu: it[1], filled: chosen.reduce((n, x) => n + x.cfu, 0), year });
+          }
+        }
       }));
       return out;
     },
@@ -261,8 +314,9 @@
       const c = FA.store.state.career;
       const code = FA.model.path().course.code;
       c.grades[code] = c.grades[code] || {};
-      c.extras[code] = c.extras[code] || [];
-      return { grades: c.grades[code], extras: c.extras[code] };
+      c.passed = c.passed || {};
+      c.passed[code] = c.passed[code] || {};
+      return { grades: c.grades[code], passed: c.passed[code] };
     },
 
     /**
@@ -271,26 +325,35 @@
      * expected: voto ipotetico negli esami mancanti (per la proiezione).
      */
     careerStats(expected) {
-      const { grades, extras } = FA.model.careerFor();
+      const { grades, passed } = FA.model.careerFor();
       const plan = FA.model.planExams();
+      const { curriculum } = FA.model.path();
       const done = [];
       const missing = [];
+      let graded = 0;
       plan.forEach((e) => {
-        const v = e.name && grades[e.name];
-        if (v && v.g) done.push({ cfu: e.cfu, g: v.g, lode: v.lode }); else missing.push(e);
+        if (e.kind === 'exam') {
+          graded++;
+          const v = grades[e.name];
+          if (v && v.g) done.push({ cfu: e.cfu, g: v.g, lode: v.lode }); else missing.push(e);
+        } else if (e.kind === 'choose') { graded++; missing.push(e); }
+        else if (e.kind === 'slot' && e.cfu > e.filled) missing.push({ cfu: e.cfu - e.filled }); // CFU a scelta ancora da inserire
       });
-      extras.forEach((x) => done.push({ cfu: x.cfu, g: x.g, lode: x.lode }));
+      const passes = plan.filter((e) => e.kind === 'pass');
       const sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
       const cfuDone = sum(done, (x) => x.cfu);
       const cfuMissing = sum(missing, (x) => x.cfu);
+      const cfuPassed = sum(passes.filter((p) => passed[p.name]), (x) => x.cfu);
+      const cfuTotal = curriculum.plan.reduce((n, items) => n + items.reduce((m, it) => m + (Array.isArray(it) ? it[1] : it.cfu), 0), 0);
       const arith = done.length ? sum(done, (x) => x.g) / done.length : null;
       const weighted = cfuDone ? sum(done, (x) => x.g * x.cfu) / cfuDone : null;
       const exp = expected || 0;
       const projected = cfuDone + cfuMissing
         ? (sum(done, (x) => x.g * x.cfu) + exp * cfuMissing) / (cfuDone + cfuMissing) : null;
       return {
-        exams: done.length, examsTotal: plan.length + extras.length, lodi: done.filter((x) => x.lode).length,
-        cfuDone, cfuMissing, arith, weighted,
+        exams: done.length, examsTotal: graded, lodi: done.filter((x) => x.lode).length,
+        passes: passes.filter((p) => passed[p.name]).length, passesTotal: passes.length,
+        cfuDone, cfuMissing, cfuPassed, cfuEarned: cfuDone + cfuPassed, cfuTotal, arith, weighted,
         base: weighted != null ? weighted * 11 / 3 : null,
         projected, projectedBase: projected != null ? projected * 11 / 3 : null
       };

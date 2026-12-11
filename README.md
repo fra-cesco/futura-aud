@@ -48,15 +48,17 @@ DISA-MIS dell'Università degli Studi di Salerno, a.a. **2026/2027**:
 | Data Science e Gestione dell'Innovazione (SA228) | LM-Data | Data Science and Artificial Intelligence · Cyber Risk Management for Advanced Defence Strategies |
 | Global Studies and EU (SA225) | LM-52 | International Politics and Security Governance · Policies for European Union Strategies |
 
-- Il piano mostra insegnamenti e CFU anno per anno; nei gruppi "a scelta" (es. lingue, insegnamento opzionale) si seleziona l'opzione.
+- Il piano mostra insegnamenti e CFU anno per anno; nei gruppi "a scelta" (es. lingue, insegnamento opzionale) si seleziona l'opzione; nelle voci "Scelta libera" si aggiungono gli esami scelti, con un contatore dei CFU inseriti.
 - Le **materie preferite** si scelgono tra gli esami del proprio piano e guidano i consigli in Home; i filtri di Materiale e Gruppi propongono per prime le materie del piano.
 - Fonte: i PDF "Piano degli studi a.a. 2026/2027" su [corsi.unisa.it](https://www.disa.unisa.it/didattica/offerta-formativa), trascritti in `js/data-disamis.js`. Per ogni curriculum la somma dei CFU torna (180 triennali, 120 magistrali).
 - Non sono inclusi i corsi "ad esaurimento". Quando esce il piano del nuovo anno accademico, va aggiornato `js/data-disamis.js`.
 
 ## Libretto, medie e voto di laurea
 Nel Profilo, alla voce **Libretto e media**:
-- Per ogni esame del piano scelto si inserisce il voto (18–30 o 30 e lode); si possono aggiungere esami a scelta o fuori piano con nome, CFU e voto.
-- L'app calcola **media semplice**, **media ponderata** sui CFU (la lode vale 30), **punteggio di partenza** in centodecimi, CFU ed esami con voto, lodi.
+- Per ogni esame del piano scelto si inserisce il voto (18–30 o 30 e lode).
+- Le **idoneità** del piano (lingua inglese, informatica, altre conoscenze, stage, laboratori senza voto) si spuntano come "Superata": danno CFU ma non entrano nelle medie.
+- Gli **esami a scelta libera** si inseriscono nel piano di studi, dentro ogni voce "Scelta libera" (nome libero o dai consigliati del corso, con CFU); poi compaiono nel libretto con il voto.
+- L'app calcola **media semplice**, **media ponderata** sui CFU (la lode vale 30), **punteggio di partenza** in centodecimi, CFU acquisiti sul totale, esami con voto, idoneità, lodi.
 - **Simulazione del voto di laurea**: voto previsto negli esami mancanti + punti della commissione (0–11).
   Partenza = media ponderata × 11 ÷ 3 arrotondata all'intero più vicino (regola generale UNISA); voto = partenza + punti, massimo 110, lode a giudizio della commissione.
   ⚠️ I punti che la commissione può dare e i requisiti per la lode dipendono dal regolamento del corso DISA-MIS: non sono stati trovati pubblicati, vanno verificati con la segreteria didattica.

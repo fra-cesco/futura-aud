@@ -100,15 +100,43 @@ FA.views.profilo = function (root) {
 
   const itemCfu = (it) => (Array.isArray(it) ? it[1] : it.cfu);
 
-  function yearHtml(course, curriculum, items, y, currentYear) {
+  /** Spazio "Scelta libera": esami inseriti dallo studente + modulo per aggiungerne. */
+  function slotHtml(course, key, name, cfu) {
+    const chosen = FA.model.slotExams(key);
+    const filled = chosen.reduce((n, x) => n + x.cfu, 0);
+    const id = 'sl-' + key.replace(/[^a-z0-9]/gi, '-');
+    const state = filled >= cfu ? `<span class="badge badge-success">${filled}/${cfu} CFU inseriti</span>`
+      : `<span class="badge badge-orange">${filled}/${cfu} CFU inseriti</span>`;
+    return `<li class="plan-row plan-choice plan-slot">
+      <div class="row row-between"><strong>${esc(name)} · ${cfu} CFU</strong> ${state}</div>
+      <p class="xsmall muted" style="margin:2px 0 6px">Esami a scelta dello studente: inseriscili qui, poi metti il voto nel libretto.</p>
+      ${chosen.length ? `<ul class="slot-list">${chosen.map((x) => `
+        <li><span>${esc(x.name)} <span class="badge badge-teal">${x.cfu} CFU</span></span>
+          <button type="button" class="btn btn-sm btn-ghost" data-slot-del="${esc(key)}" data-id="${esc(x.id)}" aria-label="Togli ${esc(x.name)} dalle scelte libere">✕</button></li>`).join('')}</ul>` : ''}
+      <div class="slot-form" data-slot="${esc(key)}">
+        <div class="field"><label for="${id}-name">Esame a scelta</label>
+          <input class="input" id="${id}-name" list="${id}-list" maxlength="80" placeholder="Scrivi o scegli dai consigliati" autocomplete="off">
+          <datalist id="${id}-list">${course.electives.map((e) => `<option value="${esc(e)}">`).join('')}</datalist></div>
+        <div class="field slot-cfu"><label for="${id}-cfu">CFU</label>
+          <input class="input" id="${id}-cfu" type="number" min="1" max="30" value="${Math.max(1, Math.min(cfu - filled, 12)) || 6}"></div>
+        <button type="button" class="btn btn-sm btn-primary" data-slot-add="${esc(key)}">Aggiungi</button>
+        <p class="error" role="alert" data-slot-err></p>
+      </div>
+    </li>`;
+  }
+
+  function yearHtml(course, curriculum, items, y, currentYear, openYears) {
     const yr = y + 1;
     const choices = FA.store.state.profile.planChoices;
     const total = items.reduce((n, it) => n + itemCfu(it), 0);
     const rows = items.map((it, i) => {
       if (Array.isArray(it)) {
         const activity = it[2] === 'x';
+        const kind = activity ? FA.model.activityKind(it[0]) : 'exam';
+        if (kind === 'slot') return slotHtml(course, FA.model.choiceKey(course, curriculum, yr, i), it[0], it[1]);
+        const tag = kind === 'pass' ? 'idoneità' : kind === 'final' ? 'prova finale' : '';
         return `<li class="plan-row ${activity ? 'is-activity' : ''}">
-          <span>${esc(it[0])}${activity ? ' <span class="xsmall muted">(attività)</span>' : ''}</span>
+          <span>${esc(it[0])}${tag ? ` <span class="xsmall muted">(${tag})</span>` : ''}</span>
           <span class="badge ${activity ? '' : 'badge-teal'}">${it[1]} CFU</span></li>`;
       }
       const key = FA.model.choiceKey(course, curriculum, yr, i);
@@ -119,14 +147,17 @@ FA.views.profilo = function (root) {
           ${it.options.map((o) => `<label class="check"><input type="radio" name="ch-${esc(key)}" data-choice="${esc(key)}" value="${esc(o)}" ${picked === o ? 'checked' : ''}>${esc(o)}</label>`).join('')}
         </fieldset></li>`;
     }).join('');
-    return `<details class="plan-year" ${yr === currentYear ? 'open' : ''}>
+    const open = openYears ? openYears.includes(yr) : yr === currentYear;
+    return `<details class="plan-year" data-plan-year="${yr}" ${open ? 'open' : ''}>
       <summary><strong>${yr}° anno</strong> <span class="badge">${total} CFU</span>${yr === currentYear ? ' <span class="badge badge-success">Il tuo anno</span>' : ''}</summary>
       <ul class="plan-list">${rows}</ul>
     </details>`;
   }
 
-  function renderPath(focusId) {
+  /** keepOpen: ridisegnando per una modifica nel piano, gli anni aperti restano aperti. */
+  function renderPath(focusId, keepOpen) {
     const card = root.querySelector('#path-card');
+    const openYears = keepOpen ? [...card.querySelectorAll('details[data-plan-year][open]')].map((d) => Number(d.dataset.planYear)) : null;
     const p = FA.store.state.profile;
     const { course, curriculum, year } = FA.model.path();
     const opt = (c) => `<option value="${c.code}" ${c.code === course.code ? 'selected' : ''}>${esc(c.name)} (${esc(c.cls)})</option>`;
@@ -155,7 +186,7 @@ FA.views.profilo = function (root) {
       </fieldset>
 
       <h3 style="margin-top:8px">Piano di studi <span class="badge">${total} CFU</span></h3>
-      ${curriculum.plan.map((items, y) => yearHtml(course, curriculum, items, y, year)).join('')}
+      ${curriculum.plan.map((items, y) => yearHtml(course, curriculum, items, y, year, openYears)).join('')}
 
       ${course.electives.length ? `<details class="plan-year">
         <summary><strong>Scelte libere consigliate</strong> <span class="badge">${course.electives.length}</span></summary>
@@ -213,9 +244,49 @@ FA.views.profilo = function (root) {
     card.querySelectorAll('[data-choice]').forEach((r) => r.addEventListener('change', () => {
       FA.store.update((s) => { s.profile.planChoices[r.dataset.choice] = r.value; });
       FA.ui.toast('Scelta salvata nel piano ✅', 'success');
-      renderPath();
+      renderPath(null, true);
       const again = root.querySelector('input[data-choice="' + CSS.escape(r.dataset.choice) + '"]:checked');
       if (again) again.focus();
+    }));
+
+    /* ---------- Scelte libere: aggiunta e rimozione di esami ---------- */
+    // dopo il ridisegno 'card' è ancora lo stesso elemento: si cercano i campi al suo interno
+    const slotField = (key, suffix) => root.querySelector('#sl-' + key.replace(/[^a-z0-9]/gi, '-') + suffix);
+    const focusSlot = (key) => { const el = slotField(key, '-name'); el.closest('details').open = true; el.focus(); };
+    const addToSlot = (key) => {
+      const box = card.querySelector(`.slot-form[data-slot="${CSS.escape(key)}"]`);
+      const name = slotField(key, '-name').value.trim().replace(/\s+/g, ' ');
+      const cfu = parseInt(slotField(key, '-cfu').value, 10);
+      const err = box.querySelector('[data-slot-err]');
+      const known = FA.model.planSubjects().map((s) => s.toLowerCase());
+      let msg = '';
+      if (!name) msg = 'Scrivi il nome dell\'esame.';
+      else if (!(cfu >= 1 && cfu <= 30)) msg = 'I CFU devono essere tra 1 e 30.';
+      else if (known.includes(name.toLowerCase())) msg = 'Questo esame è già nel tuo piano.';
+      if (msg) { err.textContent = msg; slotField(key, '-name').focus(); return; }
+      FA.store.update((s) => {
+        s.profile.electives = s.profile.electives || {};
+        s.profile.electives[key] = (s.profile.electives[key] || []).concat({ id: 'el' + Date.now(), name, cfu });
+      });
+      FA.ui.toast('Esame a scelta aggiunto al piano ✅', 'success');
+      renderPath(null, true);
+      focusSlot(key);
+    };
+    card.querySelectorAll('[data-slot-add]').forEach((b) => b.addEventListener('click', () => addToSlot(b.dataset.slotAdd)));
+    card.querySelectorAll('.slot-form input').forEach((inp) => inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addToSlot(inp.closest('.slot-form').dataset.slot); }
+    }));
+    card.querySelectorAll('[data-slot-del]').forEach((b) => b.addEventListener('click', () => {
+      const key = b.dataset.slotDel;
+      const removed = FA.model.slotExams(key).find((x) => x.id === b.dataset.id);
+      FA.store.update((s) => {
+        s.profile.electives[key] = s.profile.electives[key].filter((x) => x.id !== b.dataset.id);
+        // il voto resta salvato: se l'esame viene reinserito, ricompare
+        s.profile.subjects = s.profile.subjects.filter((x) => !removed || x !== removed.name);
+      });
+      FA.ui.toast('Esame tolto dalle scelte libere');
+      renderPath(null, true);
+      focusSlot(key);
     }));
   }
 

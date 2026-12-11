@@ -406,7 +406,16 @@ legend { font-weight: 800; font-size: var(--fs-sm); margin-bottom: 6px; padding:
 .grade-select { width: auto; min-width: 116px; flex: 0 0 auto; }
 .masked { letter-spacing: 2px; }
 .masked-select:not(:focus) { filter: blur(5px); }
-.extra-form { margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--c-border); }
+.pass-check { flex: 0 0 auto; margin: 0; }
+.plan-slot { font-weight: 600; }
+.slot-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.slot-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+.slot-form { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; align-items: end; }
+.slot-form .field { margin: 0; }
+.slot-form .btn { min-height: var(--touch); }
+.slot-form .error { grid-column: 1 / -1; margin: 0; }
+.slot-form .error:empty { display: none; }
+@media (max-width: 480px) { .slot-form { grid-template-columns: 1fr 80px; } .slot-form .btn { grid-column: 1 / -1; } }
 .sim-box { border-radius: var(--radius); padding: 14px; background: var(--c-purple-soft); }
 .sim-box input[type="range"] { width: 100%; min-height: var(--touch); accent-color: var(--c-purple); }
 .sim-result { background: var(--c-surface); border-radius: var(--radius-sm); padding: 12px 14px; margin: 6px 0 10px; }
