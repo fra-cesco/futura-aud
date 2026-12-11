@@ -159,6 +159,7 @@
     /** Cancella i dati salvati e torna allo stato iniziale. */
     reset() {
       try { window.localStorage.removeItem(KEY); } catch (err) { persistent = false; }
+      if (FA.files) FA.files.clear().catch(() => {}); // anche i file caricati
       state = defaults();
     },
     isPersistent: () => persistent

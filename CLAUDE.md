@@ -8,8 +8,9 @@ sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre 
 ## Stack
 - HTML, CSS e JavaScript vanilla. Nessun framework, nessuna dipendenza npm, nessun bundler.
 - Niente ES modules (non funzionano da `file://`): ogni file è uno script classico che si registra sul namespace globale `window.FA`.
-- Ordine di caricamento (in `index.html`): `data.js` → `data-disamis.js` → `data-aule.js` → `store.js` → `ui.js` → `views/*.js` → `router.js` → `app.js`.
-- Unica risorsa esterna consentita: il font Google (Nunito). Nessun'altra chiamata di rete.
+- Ordine di caricamento (in `index.html`): `data.js` → `data-disamis.js` → `data-aule.js` → `files.js` → `store.js` → `ui.js` → `views/*.js` → `router.js` → `app.js`.
+- Risorse esterne consentite: il font Google (Nunito) e, solo per i materiali da Google Drive, le anteprime in iframe
+  di drive.google.com / docs.google.com e gli script del selettore di Google (caricati solo se configurato). Nient'altro.
 
 ## Struttura
 - `js/data.js` — dataset fittizi e costanti (`FA.data`). I contenuti demo usano materie di Economia e Management (L-18).
@@ -34,6 +35,12 @@ sfide con punti/livelli/distintivi, piani e prezzi. È un sito statico: si apre 
 - In `index.html` i file CSS/JS hanno `?v=AAAAMMGG…`: aggiornare la versione a ogni rilascio, così i browser non usano la cache vecchia.
   Calcoli in `FA.model.careerStats()` e `graduationGrade()`. Privacy: di default privato; agli altri si mostrano al massimo media ponderata e n. esami,
   mai i singoli voti. Non inventare i punti della commissione: restano impostati dall'utente.
+- `js/files.js` — `FA.files` (file caricati dal dispositivo, in IndexedDB `futura_aud_files`, chiave = id del materiale;
+  max 25 MB) e `FA.drive` (riconosce i link di Drive/Docs/Sheets/Slides, URL di anteprima e apertura, selettore
+  Google Picker attivo solo con le chiavi in `D.GOOGLE_DRIVE`). Un materiale caricato ha
+  `file: { source: 'device', name, type, size }` oppure `{ source: 'drive', id, kind, name }`.
+- `js/views/file-viewer.js` — `FA.fileViewer.render(root, id)`, pagina `#/materiale/<id>`: anteprima di immagini, PDF,
+  testo, audio/video e file di Drive. È la base per la futura **modifica integrata** dei file.
 - `js/store.js` — stato persistente (`FA.store`) e helper di dominio (`FA.model`).
 - `js/ui.js` — helper di interfaccia (`FA.ui`): escape, toast, modali, tab, coriandoli, punti e distintivi.
 - `js/router.js` — router basato sull'hash (`#/home`, `#/sfide/trivia`, …).

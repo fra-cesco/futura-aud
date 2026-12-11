@@ -28,7 +28,7 @@ Con un dominio diverso compare un messaggio d'errore.
 | Sezione | Cosa si può fare |
 |---|---|
 | Home | Punti, livello, distintivi recenti, gruppi ed eventi consigliati in base a materie e interessi |
-| Materiale | 6 categorie, filtro per materia, ordinamento, valutazione a stelle, caricamento fittizio |
+| Materiale | 6 categorie, filtro per materia, ordinamento, valutazione a stelle, **caricamento dal dispositivo o da Google Drive** e **visualizzazione dei file** |
 | Gruppi | Tab *Unisciti* (filtri per corso, partecipanti, edificio/aula libera, data, ora) e *Crea* (aule libere/occupate **dal calendario reale UNISA**) |
 | Eventi | *In campus* ed *Extra UNI* con categorie e pulsante "Partecipo" |
 | Community | Chat private/di gruppo/eventi, bacheca anonima (permanente, temporanea 24 h, istantanea), social |
@@ -52,6 +52,20 @@ DISA-MIS dell'Università degli Studi di Salerno, a.a. **2026/2027**:
 - Le **materie preferite** si scelgono tra gli esami del proprio piano e guidano i consigli in Home; i filtri di Materiale e Gruppi propongono per prime le materie del piano.
 - Fonte: i PDF "Piano degli studi a.a. 2026/2027" su [corsi.unisa.it](https://www.disa.unisa.it/didattica/offerta-formativa), trascritti in `js/data-disamis.js`. Per ogni curriculum la somma dei CFU torna (180 triennali, 120 magistrali).
 - Non sono inclusi i corsi "ad esaurimento". Quando esce il piano del nuovo anno accademico, va aggiornato `js/data-disamis.js`.
+
+## File dei materiali e Google Drive
+In **Materiale → Carica materiale** si sceglie da dove prendere il file:
+- **Dal dispositivo** (fino a 25 MB): nel prototipo il file resta salvato solo in quel browser (IndexedDB), non viene inviato a nessun server.
+- **Da Google Drive**: si incolla il link di condivisione (su Drive: *Condividi → Chiunque abbia il link*). Funziona con file
+  (PDF, Word, Excel, PowerPoint, immagini…), Documenti, Fogli e Presentazioni Google e cartelle.
+  Il pulsante **Scegli da Google Drive** (selettore di Google) compare solo dopo aver inserito le chiavi in `D.GOOGLE_DRIVE`
+  (`js/data.js`): servono un progetto Google Cloud dell'associazione con *Google Picker API* attiva, una chiave API e un
+  ID client OAuth "Applicazione web" con origine `https://fra-cesco.github.io`. Non ancora provato con chiavi vere.
+
+Con **Apri** si va alla pagina del materiale (`#/materiale/<id>`), che mostra il file: immagini, PDF, testo, audio e video
+dal dispositivo; per Drive l'anteprima di Google, con il pulsante *Apri in Google Drive* (dove si modifica, se si hanno i permessi).
+Word/Excel/PowerPoint caricati dal dispositivo per ora si scaricano soltanto. I materiali di esempio non hanno file.
+Prossimo passo: la **modifica integrata** dei file.
 
 ## Libretto, medie e voto di laurea
 Nel Profilo, alla voce **Libretto e media**:
@@ -102,7 +116,7 @@ dell'Agenda Web UNISA (EasyCourse).
   - Temporaneo: scompare dopo 24 ore.
   - Istantaneo: viene cancellato appena lo si apre.
 - Classifica, tornei, attività degli amici e punteggio dell'avversario nei duelli.
-- Caricamento materiali: il file non viene inviato da nessuna parte.
+- Caricamento materiali: il file resta nel browser che l'ha caricato (gli altri dispositivi vedono il materiale ma non il file); i link di Drive funzionano ovunque.
 - Scelta del piano: nessun pagamento.
 
 ## Da definire ⚠️

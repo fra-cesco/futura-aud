@@ -25,6 +25,11 @@ window.FA = window.FA || {};
   D.POINTS_PER_LEVEL = 100;
   D.PRICE_PLACEHOLDER = '€X';
 
+  /* Selettore di Google Drive (Google Picker): chiavi del progetto Google Cloud dell'associazione.
+     Vuote = si usa solo il link di condivisione. apiKey e clientId finiscono comunque nel browser,
+     ma vanno limitati al dominio del sito nella console di Google Cloud. */
+  D.GOOGLE_DRIVE = { apiKey: '', clientId: '', appId: '' };
+
   /* ---------- Ruoli utente ---------- */
   D.ROLES = [
     { id: 'studente', label: 'Studente', icon: '🎓', color: 'badge', desc: 'Tutti gli utenti.' },

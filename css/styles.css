@@ -560,3 +560,13 @@ details.archive summary { cursor: pointer; font-weight: 800; min-height: var(--t
   }
   .confetti { display: none; }
 }
+
+/* ---------- Visualizzatore file dei materiali ---------- */
+.file-card { padding: 0; overflow: hidden; }
+.file-bar { padding: 12px 16px; border-bottom: 1px solid var(--c-border); gap: 8px; flex-wrap: wrap; }
+.file-viewer { background: var(--c-bg); min-height: 120px; }
+.file-frame { display: block; width: 100%; height: 75vh; min-height: 420px; border: 0; background: var(--c-surface); }
+.file-image { display: block; max-width: 100%; max-height: 80vh; margin: 0 auto; }
+.file-text { margin: 0; padding: 16px; max-height: 75vh; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  font: 14px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--c-surface); color: var(--c-text); }
+.file-note { margin: 0; padding: 8px 16px 12px; }
