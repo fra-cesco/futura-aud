@@ -293,7 +293,7 @@
         const key = FA.model.choiceKey(course, curriculum, year, i);
         if (!Array.isArray(it)) {
           const picked = choices[key];
-          out.push(picked ? { kind: 'exam', name: picked, cfu: it.cfu, year } : { kind: 'choose', choose: it.choose, cfu: it.cfu, year });
+          out.push(picked ? { kind: 'exam', name: picked, cfu: it.cfu, year } : { kind: 'choose', choose: it.choose, options: it.options, key, cfu: it.cfu, year });
         } else if (it[2] !== 'x') {
           out.push({ kind: 'exam', name: it[0], cfu: it[1], year });
         } else {

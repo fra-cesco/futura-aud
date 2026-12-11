@@ -56,8 +56,8 @@ DISA-MIS dell'Università degli Studi di Salerno, a.a. **2026/2027**:
 ## Libretto, medie e voto di laurea
 Nel Profilo, alla voce **Libretto e media**:
 - Per ogni esame del piano scelto si inserisce il voto (18–30 o 30 e lode).
-- Le **idoneità** del piano (lingua inglese, informatica, altre conoscenze, stage, laboratori senza voto) hanno lo stesso menu del voto: con un voto entrano in medie, CFU e simulazione come gli esami; con "Superata senza voto" contano solo i CFU. Se non sono ancora superate, il simulatore le conta tra i CFU mancanti.
-- Gli **esami a scelta libera** si inseriscono nel piano di studi, dentro ogni voce "Scelta libera" (nome libero o dai consigliati del corso, con CFU); poi compaiono nel libretto con il voto.
+- Le **idoneità** del piano (lingua inglese, informatica, altre conoscenze, stage, laboratori senza voto) hanno un menu con *Da sostenere*, *Idoneo*, *Non idoneo* o un voto; si compilano sia nel piano di studi sia nel libretto (restano allineati). Con un voto entrano in medie, CFU e simulazione come gli esami; *Idoneo* dà solo i CFU. Se non sono ancora superate, il simulatore le conta tra i CFU mancanti.
+- Gli **insegnamenti opzionali** ("a scelta tra") e gli **esami a scelta libera** si inseriscono sia nel piano di studi sia direttamente nel libretto (nome libero o dai consigliati del corso, con CFU); poi compaiono nel libretto con il voto.
 - L'app calcola **media semplice**, **media ponderata** sui CFU (la lode vale 30), **punteggio di partenza** in centodecimi, CFU acquisiti sul totale, esami con voto, idoneità, lodi.
 - **Simulazione del voto di laurea**: voto previsto negli esami mancanti + punti della commissione (0–11).
   Partenza = media ponderata × 11 ÷ 3 arrotondata all'intero più vicino (regola generale UNISA); voto = partenza + punti, massimo 110, lode a giudizio della commissione.

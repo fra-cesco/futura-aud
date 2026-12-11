@@ -17,16 +17,51 @@ FA.libretto = (function () {
   const hidden = () => career().hideNumbers && !revealed;
   const num = (text) => (hidden() ? '<span class="masked" aria-label="nascosto">••</span>' : text);
 
-  /** withPass: per le idoneità c'è anche "Superata senza voto" (valore 'P'). */
-  const gradeOptions = (v, withPass, isPassed) => {
-    const cur = v && v.g ? (v.lode ? '30L' : String(v.g)) : isPassed ? 'P' : '';
-    const opts = ['<option value="">—</option>'];
-    if (withPass) opts.push(`<option value="P" ${cur === 'P' ? 'selected' : ''}>Superata senza voto</option>`);
-    for (let g = 18; g <= 30; g++) opts.push(`<option value="${g}" ${cur === String(g) ? 'selected' : ''}>${g}</option>`);
-    opts.push(`<option value="30L" ${cur === '30L' ? 'selected' : ''}>30 e lode</option>`);
+  /**
+   * Opzioni del menu esito. Per le idoneità (isPass): "Idoneo" (P), "Non idoneo" (N) e, se c'è, il voto.
+   * passState: true = idoneo, false = non idoneo, undefined = da sostenere.
+   */
+  const gradeOptions = (v, isPass, passState) => {
+    const cur = v && v.g ? (v.lode ? '30L' : String(v.g)) : passState === true ? 'P' : passState === false ? 'N' : '';
+    const sel = (x) => (cur === x ? 'selected' : '');
+    const opts = [`<option value="">${isPass ? '— da sostenere' : '—'}</option>`];
+    if (isPass) {
+      opts.push(`<option value="P" ${sel('P')}>✅ Idoneo</option>`, `<option value="N" ${sel('N')}>❌ Non idoneo</option>`);
+      opts.push('<optgroup label="Idoneo con voto">');
+    }
+    for (let g = 18; g <= 30; g++) opts.push(`<option value="${g}" ${sel(String(g))}>${g}</option>`);
+    opts.push(`<option value="30L" ${sel('30L')}>30 e lode</option>`);
+    if (isPass) opts.push('</optgroup>');
     return opts.join('');
   };
-  const parseGrade = (val) => (!val ? null : val === '30L' ? { g: 30, lode: true } : { g: Number(val), lode: false });
+  const parseGrade = (val) => (!val || val === 'P' || val === 'N' ? null : val === '30L' ? { g: 30, lode: true } : { g: Number(val), lode: false });
+
+  /** Salva l'esito di un esame/idoneità (valore del menu) e allinea tutti i menu con lo stesso esame nella pagina. */
+  function applyResult(name, val) {
+    const v = parseGrade(val);
+    FA.store.update(() => {
+      const { grades, passed } = FA.model.careerFor();
+      if (v) grades[name] = v; else delete grades[name];
+      if (val === 'P' || v) passed[name] = true; else if (val === 'N') passed[name] = false; else delete passed[name];
+    });
+    document.querySelectorAll('select[data-exam]').forEach((s) => { if (s.dataset.exam === name && s.value !== val) s.value = val; });
+    if (v) FA.ui.awardOnce('grade:' + FA.model.path().course.code + ':' + name, 2, { silent: true });
+    if (val === 'P') FA.ui.toast('Idoneità superata ✅', 'success');
+  }
+
+  /** Aggiunge un esame a una voce "Scelta libera" del piano. Restituisce un messaggio d'errore o ''. */
+  function addElective(key, rawName, cfu) {
+    const name = String(rawName || '').trim().replace(/\s+/g, ' ');
+    if (!name) return 'Scrivi il nome dell\'esame.';
+    if (!(cfu >= 1 && cfu <= 30)) return 'I CFU devono essere tra 1 e 30.';
+    if (FA.model.planSubjects().some((s) => s.toLowerCase() === name.toLowerCase())) return 'Questo esame è già nel tuo piano.';
+    FA.store.update((s) => {
+      s.profile.electives = s.profile.electives || {};
+      s.profile.electives[key] = (s.profile.electives[key] || []).concat({ id: 'el' + Date.now(), name, cfu });
+    });
+    FA.ui.toast('Esame a scelta aggiunto al piano ✅', 'success');
+    return '';
+  }
 
   /** Cosa vedono gli altri, in base alla visibilità scelta. */
   function publicPreview(st) {
@@ -38,7 +73,7 @@ FA.libretto = (function () {
   function render(container) {
     const c = career();
     const { grades, passed } = FA.model.careerFor();
-    const { year } = FA.model.path();
+    const { year, course } = FA.model.path();
     const exams = FA.model.planExams();
     const byYear = {};
     exams.forEach((e) => { (byYear[e.year] = byYear[e.year] || []).push(e); });
@@ -54,11 +89,29 @@ FA.libretto = (function () {
           <span>${esc(e.name)} <span class="badge">${e.cfu} CFU</span> <span class="xsmall muted">idoneità</span></span>
           <select class="select grade-select" data-exam="${esc(e.name)}" aria-label="Esito di ${esc(e.name)}">${gradeOptions(grades[e.name], true, passed[e.name])}</select>
         </li>`;
-      if (e.kind === 'slot') return e.filled >= e.cfu ? '' : `
-        <li class="plan-row is-activity"><span>Scelta libera: mancano ${e.cfu - e.filled} CFU di esami a scelta<br>
-          <span class="xsmall">Inseriscili nel piano di studi qui sopra, alla voce “Scelta libera”.</span></span></li>`;
+      if (e.kind === 'slot') {
+        if (e.filled >= e.cfu) return '';
+        const id = 'lb-' + e.key.replace(/[^a-z0-9]/gi, '-');
+        return `
+        <li class="plan-row plan-choice">
+          <div class="row row-between"><strong>Scelta libera</strong> <span class="badge badge-orange">mancano ${e.cfu - e.filled} CFU</span></div>
+          <div class="slot-form" data-lb-slot="${esc(e.key)}">
+            <div class="field"><label for="${id}-name">Aggiungi un esame a scelta</label>
+              <input class="input" id="${id}-name" list="${id}-list" maxlength="80" placeholder="Scrivi o scegli dai consigliati" autocomplete="off">
+              <datalist id="${id}-list">${course.electives.map((x) => `<option value="${esc(x)}">`).join('')}</datalist></div>
+            <div class="field slot-cfu"><label for="${id}-cfu">CFU</label>
+              <input class="input" id="${id}-cfu" type="number" min="1" max="30" value="${Math.min(e.cfu - e.filled, 12)}"></div>
+            <button type="button" class="btn btn-sm btn-primary" data-lb-add>Aggiungi</button>
+            <p class="error" role="alert" data-lb-err></p>
+          </div></li>`;
+      }
       return `
-        <li class="plan-row is-activity"><span>${esc(e.choose)} · ${e.cfu} CFU<br><span class="xsmall">Scegli l'insegnamento nel piano di studi qui sopra per inserire il voto.</span></span></li>`;
+        <li class="plan-row plan-choice">
+          <label class="label" for="lb-ch-${esc(e.key).replace(/[^a-z0-9]/gi, '-')}">${esc(e.choose)} · ${e.cfu} CFU</label>
+          <select class="select" id="lb-ch-${esc(e.key).replace(/[^a-z0-9]/gi, '-')}" data-lb-choice="${esc(e.key)}">
+            <option value="">— scegli l'insegnamento —</option>
+            ${e.options.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}
+          </select></li>`;
     };
 
     container.innerHTML = `
@@ -87,8 +140,8 @@ FA.libretto = (function () {
 
       <h3>Esami e idoneità</h3>
       <p class="hint">Scegli il voto dal menu: si salva da solo. La lode conta come 30.
-        Le idoneità con voto entrano nelle medie e nella simulazione come gli esami; con “Superata senza voto” contano solo i CFU.
-        Gli esami a scelta libera si aggiungono nel piano di studi qui sopra.</p>
+        Per le idoneità scegli “Idoneo” o “Non idoneo”; se hai anche un voto, sceglilo: entra nelle medie e nella simulazione come gli esami.
+        Qui puoi anche scegliere gli insegnamenti opzionali e aggiungere gli esami a scelta libera.</p>
       ${Object.keys(byYear).map((y) => `
         <details class="plan-year" ${Number(y) <= year ? 'open' : ''}>
           <summary><strong>${y}° anno</strong> <span class="badge" data-year-count="${y}"></span></summary>
@@ -167,17 +220,37 @@ FA.libretto = (function () {
     const save = (fn) => { FA.store.update((s) => fn(s.career)); update(container); };
 
     container.querySelectorAll('.grade-select').forEach((sel) => sel.addEventListener('change', () => {
-      const isPass = sel.value === 'P'; // idoneità superata senza voto
-      const v = isPass ? null : parseGrade(sel.value);
-      FA.model.careerFor(); // crea le strutture del corso se mancano
-      save(() => {
-        const { grades, passed } = FA.model.careerFor();
-        if (v) grades[sel.dataset.exam] = v; else delete grades[sel.dataset.exam];
-        if (isPass) passed[sel.dataset.exam] = true; else delete passed[sel.dataset.exam];
-      });
-      if (isPass) FA.ui.toast('Idoneità superata ✅', 'success');
-      if (v) FA.ui.awardOnce('grade:' + FA.model.path().course.code + ':' + sel.dataset.exam, 2, { silent: true });
+      applyResult(sel.dataset.exam, sel.value);
+      update(container);
     }));
+
+    // Insegnamenti opzionali e scelte libere direttamente dal libretto: cambiano il piano, quindi si ridisegna tutto
+    const planChanged = (focusSel) => {
+      if (FA.libretto.onPlanChange) FA.libretto.onPlanChange(); else render(container);
+      const el = focusSel && document.querySelector(focusSel);
+      if (el) el.focus();
+    };
+    container.querySelectorAll('[data-lb-choice]').forEach((sel) => sel.addEventListener('change', () => {
+      if (!sel.value) return;
+      const key = sel.dataset.lbChoice;
+      const picked = sel.value;
+      FA.store.update((s) => { s.profile.planChoices[key] = picked; });
+      FA.ui.toast('Insegnamento scelto ✅ ora puoi inserire il voto', 'success');
+      planChanged(`#grades-card select[data-exam="${CSS.escape(picked)}"]`);
+    }));
+    const addFromLibretto = (box) => {
+      const key = box.dataset.lbSlot;
+      const err = addElective(key, box.querySelector('input[list]').value, parseInt(box.querySelector('input[type=number]').value, 10));
+      if (err) { box.querySelector('[data-lb-err]').textContent = err; box.querySelector('input[list]').focus(); return; }
+      const added = FA.model.slotExams(key).slice(-1)[0];
+      planChanged(`#grades-card select[data-exam="${CSS.escape(added.name)}"]`);
+    };
+    container.querySelectorAll('[data-lb-slot]').forEach((box) => {
+      box.querySelector('[data-lb-add]').addEventListener('click', () => addFromLibretto(box));
+      box.querySelectorAll('input').forEach((inp) => inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); addFromLibretto(box); }
+      }));
+    });
 
     container.querySelector('#grades-vis').addEventListener('change', (e) => {
       const vis = e.target.value;
@@ -214,5 +287,12 @@ FA.libretto = (function () {
     return `<span class="badge badge-teal">🎓 Media ${career().hideNumbers ? '••' : fmt(st.weighted, 2)}</span>`;
   }
 
-  return { render, headBadge };
+  /** Ricalcola i numeri del libretto dopo una modifica fatta altrove (es. esito di un'idoneità dal piano). */
+  function refresh() {
+    const c = document.querySelector('#grades-card');
+    if (c && c.querySelector('#grades-stats')) update(c);
+  }
+
+  // onPlanChange: lo imposta il Profilo per ridisegnare piano + libretto quando il piano cambia
+  return { render, headBadge, refresh, gradeOptions, applyResult, addElective, onPlanChange: null };
 })();

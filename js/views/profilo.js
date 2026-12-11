@@ -134,7 +134,13 @@ FA.views.profilo = function (root) {
         const activity = it[2] === 'x';
         const kind = activity ? FA.model.activityKind(it[0]) : 'exam';
         if (kind === 'slot') return slotHtml(course, FA.model.choiceKey(course, curriculum, yr, i), it[0], it[1]);
-        const tag = kind === 'pass' ? 'idoneità' : kind === 'final' ? 'prova finale' : '';
+        if (kind === 'pass') {
+          const { grades, passed } = FA.model.careerFor();
+          return `<li class="plan-row grade-row">
+          <span>${esc(it[0])} <span class="badge">${it[1]} CFU</span> <span class="xsmall muted">idoneità</span></span>
+          <select class="select grade-select" data-exam="${esc(it[0])}" data-plan-pass aria-label="Esito di ${esc(it[0])}">${FA.libretto.gradeOptions(grades[it[0]], true, passed[it[0]])}</select></li>`;
+        }
+        const tag = kind === 'final' ? 'prova finale' : '';
         return `<li class="plan-row ${activity ? 'is-activity' : ''}">
           <span>${esc(it[0])}${tag ? ` <span class="xsmall muted">(${tag})</span>` : ''}</span>
           <span class="badge ${activity ? '' : 'badge-teal'}">${it[1]} CFU</span></li>`;
@@ -200,6 +206,7 @@ FA.views.profilo = function (root) {
     bindPath();
     root.querySelector('#path-summary').innerHTML = pathSummary();
     // Il libretto dipende da corso, curriculum e insegnamenti scelti: si ridisegna con il piano
+    FA.libretto.onPlanChange = () => renderPath(null, true);
     FA.libretto.render(root.querySelector('#grades-card'));
     if (focusId) { const el = root.querySelector('#' + focusId); if (el) el.focus(); }
   }
@@ -255,24 +262,18 @@ FA.views.profilo = function (root) {
     const focusSlot = (key) => { const el = slotField(key, '-name'); el.closest('details').open = true; el.focus(); };
     const addToSlot = (key) => {
       const box = card.querySelector(`.slot-form[data-slot="${CSS.escape(key)}"]`);
-      const name = slotField(key, '-name').value.trim().replace(/\s+/g, ' ');
-      const cfu = parseInt(slotField(key, '-cfu').value, 10);
-      const err = box.querySelector('[data-slot-err]');
-      const known = FA.model.planSubjects().map((s) => s.toLowerCase());
-      let msg = '';
-      if (!name) msg = 'Scrivi il nome dell\'esame.';
-      else if (!(cfu >= 1 && cfu <= 30)) msg = 'I CFU devono essere tra 1 e 30.';
-      else if (known.includes(name.toLowerCase())) msg = 'Questo esame è già nel tuo piano.';
-      if (msg) { err.textContent = msg; slotField(key, '-name').focus(); return; }
-      FA.store.update((s) => {
-        s.profile.electives = s.profile.electives || {};
-        s.profile.electives[key] = (s.profile.electives[key] || []).concat({ id: 'el' + Date.now(), name, cfu });
-      });
-      FA.ui.toast('Esame a scelta aggiunto al piano ✅', 'success');
+      const msg = FA.libretto.addElective(key, slotField(key, '-name').value, parseInt(slotField(key, '-cfu').value, 10));
+      if (msg) { box.querySelector('[data-slot-err]').textContent = msg; slotField(key, '-name').focus(); return; }
       renderPath(null, true);
       focusSlot(key);
     };
     card.querySelectorAll('[data-slot-add]').forEach((b) => b.addEventListener('click', () => addToSlot(b.dataset.slotAdd)));
+
+    // Esito delle idoneità direttamente dal piano (stesso dato del libretto)
+    card.querySelectorAll('[data-plan-pass]').forEach((sel) => sel.addEventListener('change', () => {
+      FA.libretto.applyResult(sel.dataset.exam, sel.value);
+      FA.libretto.refresh();
+    }));
     card.querySelectorAll('.slot-form input').forEach((inp) => inp.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); addToSlot(inp.closest('.slot-form').dataset.slot); }
     }));
