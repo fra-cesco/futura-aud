@@ -1,4 +1,4 @@
-﻿/* Gruppi studio: crea / unisciti, con disponibilità delle aule dal calendario UNISA (o simulata). */
+/* Gruppi studio: crea / unisciti, con disponibilità delle aule dal calendario UNISA (o simulata). */
 window.FA.views = window.FA.views || {};
 
 FA.views.gruppi = function (root) {
@@ -10,7 +10,7 @@ FA.views.gruppi = function (root) {
   let tab = 'join';
   const filters = { subject: 'all', size: 'all', building: 'all', room: 'all', date: '', time: '' };
   const bKey = (r) => r.buildingCode || r.building; // codice edificio (dati reali) o nome (simulazione)
-  const draft = { building: '', duration: 120, onlyFree: true };
+  const draft = { building: 'all', duration: 120 };
 
   /* ---------- Testi di stato ---------- */
   function statusHtml(st) {
@@ -64,10 +64,12 @@ FA.views.gruppi = function (root) {
   /* ---------- Unisciti ---------- */
   /** Opzioni del filtro Aula: dipendono dall'edificio scelto. */
   function joinRoomOptions() {
-    const inBuilding = filters.building === 'all' ? [] : M.rooms().filter((r) => bKey(r) === filters.building);
-    return `<option value="all">${filters.building === 'all' ? 'Tutte' : 'Tutte le aule dell\'edificio'}</option>
-      <option value="free" ${filters.room === 'free' ? 'selected' : ''}>Solo con aula libera</option>
-      ${inBuilding.map((r) => `<option value="${esc(r.id)}" ${filters.room === r.id ? 'selected' : ''}>${esc(r.name)} (${r.seats} posti)</option>`).join('')}`;
+    const groups = M.buildings()
+      .filter((b) => filters.building === 'all' || b.code === filters.building)
+      .map((b) => `<optgroup label="${esc(b.name)}">${M.rooms().filter((r) => bKey(r) === b.code).map((r) =>
+        `<option value="${esc(r.id)}" ${filters.room === r.id ? 'selected' : ''}>${esc(r.name)} (${r.seats} posti)</option>`).join('')}</optgroup>`).join('');
+    return `<option value="all">${filters.building === 'all' ? 'Tutte le aule' : 'Tutte le aule dell\'edificio'}</option>
+      <option value="free" ${filters.room === 'free' ? 'selected' : ''}>Solo con aula libera</option>${groups}`;
   }
 
   function renderJoin() {
@@ -84,8 +86,7 @@ FA.views.gruppi = function (root) {
         <div class="field"><label for="g-building">Edificio</label><select class="select" id="g-building">
           <option value="all">Tutti</option>
           ${M.buildings().map((b) => `<option value="${esc(b.code)}" ${filters.building === b.code ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
-        <div class="field"><label for="g-room">Aula</label><select class="select" id="g-room" aria-describedby="g-room-hint">${joinRoomOptions()}</select>
-          <p class="hint" id="g-room-hint">${filters.building === 'all' ? 'Scegli prima l\'edificio per vedere le sue aule.' : ''}</p></div>
+        <div class="field"><label for="g-room">Aula</label><select class="select" id="g-room">${joinRoomOptions()}</select></div>
         <div class="field"><label for="g-date">Data</label><input class="input" type="date" id="g-date" value="${filters.date}" min="${D.dayOffset(0)}"></div>
         <div class="field"><label for="g-time">Dalle ore</label><input class="input" type="time" id="g-time" value="${filters.time}"></div>
       </div>
@@ -102,7 +103,6 @@ FA.views.gruppi = function (root) {
       filters.building = e.target.value;
       if (filters.room !== 'free') filters.room = 'all';
       panel.querySelector('#g-room').innerHTML = joinRoomOptions();
-      panel.querySelector('#g-room-hint').textContent = filters.building === 'all' ? 'Scegli prima l\'edificio per vedere le sue aule.' : '';
       renderGroupList();
     });
     panel.querySelector('#g-clear').addEventListener('click', () => {
@@ -192,7 +192,7 @@ FA.views.gruppi = function (root) {
   /* ---------- Crea ---------- */
   function renderCreate() {
     const buildings = M.buildings();
-    if (!buildings.some((b) => b.code === draft.building)) draft.building = buildings[0].code;
+    if (!buildings.some((b) => b.code === draft.building)) draft.building = 'all';
     // Proposta iniziale: la prossima ora piena di oggi, oppure domattina alle 9 se è già sera
     const now = new Date();
     const late = now.getHours() >= 18;
@@ -212,23 +212,26 @@ FA.views.gruppi = function (root) {
         </div>
         <fieldset>
           <legend>Aula</legend>
-          <div class="field"><label for="c-building">1. Scegli l'edificio</label><select class="select" id="c-building">
-            ${buildings.map((b) => `<option value="${esc(b.code)}" ${b.code === draft.building ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
-          <p class="label-step">2. Scegli l'aula <span class="small muted" id="rooms-count" aria-live="polite"></span></p>
-          <label class="check"><input type="checkbox" id="c-onlyfree" ${draft.onlyFree ? 'checked' : ''}>Mostra solo le aule libere</label>
-          <div class="rooms" id="rooms"></div>
+          <div class="form-grid">
+            <div class="field"><label for="c-building">1. Edificio</label><select class="select" id="c-building">
+              <option value="all">Tutti gli edifici</option>
+              ${buildings.map((b) => `<option value="${esc(b.code)}" ${b.code === draft.building ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+            <div class="field"><label for="c-room">2. Aula</label><select class="select" id="c-room" aria-describedby="rooms-count room-detail"></select></div>
+          </div>
+          <p class="hint" id="rooms-count" aria-live="polite"></p>
+          <p id="room-detail" class="room-detail"></p>
         </fieldset>
         <p class="error" id="c-err" role="alert"></p>
         <button class="btn btn-primary" type="submit">Crea gruppo</button>
       </form>`;
     const form = panel.querySelector('#create-form');
-    ['#c-date', '#c-time', '#c-duration', '#c-building', '#c-max', '#c-onlyfree'].forEach((id) =>
+    ['#c-date', '#c-time', '#c-duration', '#c-building'].forEach((id) =>
       form.querySelector(id).addEventListener('change', () => {
         draft.building = form.querySelector('#c-building').value;
         draft.duration = Number(form.querySelector('#c-duration').value);
-        draft.onlyFree = form.querySelector('#c-onlyfree').checked;
         renderRooms();
       }));
+    form.querySelector('#c-room').addEventListener('change', showRoomDetail);
     renderRooms();
     form.addEventListener('submit', onCreate);
   }
@@ -238,28 +241,49 @@ FA.views.gruppi = function (root) {
     return { date: $('#c-date').value, time: $('#c-time').value, duration: Number($('#c-duration').value) };
   }
 
+  /** Tendina "Aula": tutte le aule disponibili nella fascia scelta, raggruppate per edificio. */
   function renderRooms() {
-    const box = panel.querySelector('#rooms');
-    if (!box) return;
-    const checked = (box.querySelector('input:checked') || {}).value;
+    const select = panel.querySelector('#c-room');
+    if (!select) return;
+    const prev = select.value;
     const { date, time, duration } = slot();
-    if (!date || !time) { box.innerHTML = '<p class="muted small">Scegli data e ora per vedere le aule libere.</p>'; return; }
+    const count = panel.querySelector('#rooms-count');
+    if (!date || !time) {
+      select.innerHTML = '<option value="">Scegli prima data e ora</option>';
+      count.textContent = ''; showRoomDetail(); return;
+    }
     const all = M.rooms()
-      .filter((r) => (r.buildingCode || r.building) === draft.building)
+      .filter((r) => draft.building === 'all' || bKey(r) === draft.building)
       .map((r) => ({ r, st: M.roomStatus(r.id, date, time, duration) }));
-    const freeCount = all.filter((x) => x.st.state === 'free').length;
-    const shown = draft.onlyFree ? all.filter((x) => x.st.state !== 'busy') : all;
-    shown.sort((a, b) => (a.st.state === 'busy') - (b.st.state === 'busy'));
-    panel.querySelector('#rooms-count').textContent = `· ${freeCount} libere su ${all.length}, ${fmtDate(date)} ${time}–${M.fmtMin(M.toMin(time) + duration)}`;
-    box.innerHTML = shown.length ? shown.map(({ r, st }) => {
-      const busy = st.state === 'busy';
-      return `<label class="room">
-        <input type="radio" name="room" value="${esc(r.id)}" ${busy ? 'disabled' : ''} ${!busy && checked === r.id ? 'checked' : ''}>
-        <strong>${esc(r.name)}</strong>
-        <span class="xsmall muted">${esc(r.building)} · ${r.seats} posti</span>
-        ${statusHtml(st)}
-      </label>`;
-    }).join('') : '<p class="muted small">Nessuna aula libera in questo edificio a quell\'ora. Prova un altro orario o un altro edificio.</p>';
+    const available = all.filter((x) => x.st.state !== 'busy');
+    const label = ({ r, st }) => {
+      const when = st.state === 'unknown' ? 'disponibilità non ancora pubblicata'
+        : st.freeUntil != null ? 'libera fino alle ' + M.fmtMin(st.freeUntil)
+          : M.isLive() ? 'libera per il resto del giorno' : 'libera';
+      return `${r.name} · ${r.seats} posti · ${when}`;
+    };
+    const groups = M.buildings()
+      .map((b) => ({ b, items: available.filter((x) => bKey(x.r) === b.code) }))
+      .filter((g) => g.items.length);
+    select.innerHTML = available.length
+      ? `<option value="">Scegli un'aula (${available.length} disponibili)</option>` + groups.map((g) =>
+        `<optgroup label="${esc(g.b.name)}">${g.items.map((x) =>
+          `<option value="${esc(x.r.id)}" ${x.r.id === prev ? 'selected' : ''}>${esc(label(x))}</option>`).join('')}</optgroup>`).join('')
+      : '<option value="">Nessuna aula libera in questa fascia</option>';
+    const busy = all.length - available.length;
+    count.textContent = `${fmtDate(date)}, ${time}–${M.fmtMin(M.toMin(time) + duration)}: ${available.length} aule disponibili`
+      + (busy ? `, ${busy} occupate` : '') + (available.length ? '' : '. Prova un altro orario o un altro edificio.');
+    showRoomDetail();
+  }
+
+  /** Sotto la tendina: dettaglio dell'aula scelta (edificio, posti, fino a quando è libera, avvisi). */
+  function showRoomDetail() {
+    const box = panel.querySelector('#room-detail');
+    const id = panel.querySelector('#c-room').value;
+    if (!id) { box.innerHTML = ''; return; }
+    const { date, time, duration } = slot();
+    const r = M.room(id);
+    box.innerHTML = `📍 <strong>${esc(r.name)}</strong> · ${esc(r.building)} · ${r.seats} posti<br>${statusHtml(M.roomStatus(id, date, time, duration))}`;
   }
 
   function onCreate(e) {
@@ -269,7 +293,7 @@ FA.views.gruppi = function (root) {
     const min = parseInt($('#c-min').value, 10);
     const max = parseInt($('#c-max').value, 10);
     const { date, time, duration } = slot();
-    const room = (panel.querySelector('input[name="room"]:checked') || {}).value;
+    const room = $('#c-room').value;
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
     let msg = '';
     if (!(min >= 2)) msg = 'Un gruppo studio ha almeno 2 partecipanti.';
